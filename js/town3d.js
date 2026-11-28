@@ -3242,7 +3242,8 @@
     const g = RM.group;
     while (g.children.length) g.remove(g.children[0]);
     const fl = floorsOf(id), fi = Math.min(RM.floor, fl.length - 1), F = fl[fi], ov = roomEdits()[id + "#" + fi];
-    const [W, D] = F.size || roomSize(id); RM.W = W; RM.D = D; RM.spots = [];
+    const RK = N.SC && N.SC.room || 1, rs = F.size || roomSize(id);
+    const [W, D] = RK === 1 ? rs : rs.map(v => Math.round(v * RK * 2) / 2); RM.W = W; RM.D = D; RM.spots = [];
     const spec = ov ? ov.items : (F.items || []), th = Object.assign({}, styleTheme(id, fi, roomTheme(id, F)), ov && ov.theme || {});
     RM.spec = spec;
     RM.theme = th;

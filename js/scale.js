@@ -10,7 +10,9 @@
     "": { person: 1, aw: 9.5, nw: 6.5, tree: 1, outTree: 2.6, outLamp: 1.6, lamp: 22, lakeK: 1.5, door: 25 },
     A: { person: 1, aw: 9.5, nw: 6.5, tree: 1.5, outTree: 4.2, outLamp: 1.75, lamp: 18, lakeK: 1.0, door: 25 },
     B: { person: 1.3, aw: 6.5, nw: 5.0, tree: 1.3, outTree: 3.6, outLamp: 1.9, lamp: 20, lakeK: 1.2, door: 28 },
-    C: { person: 1.2, aw: 7.0, nw: 6.0, tree: 1.4, outTree: 4.0, outLamp: 1.85, lamp: 19, lakeK: 1.1, door: 28 }
+    C: { person: 1.2, aw: 7.0, nw: 6.0, tree: 1.4, outTree: 4.0, outLamp: 1.85, lamp: 19, lakeK: 1.1, door: 28 },
+    // T：只調距離，物件大小不動。大道 10 公尺、一般街 8 公尺；室內房間長寬 ×0.8（家具照比例往內收）
+    T: { person: 1, aw: 6.25, nw: 5.0, tree: 1, outTree: 2.6, outLamp: 1.6, lamp: 22, lakeK: 1.5, door: 25, room: 0.8 }
   };
   let k = ""; try { k = (localStorage.getItem("novum-scale") || "").toUpperCase(); } catch (e) { }
   N.SC = Object.assign({ key: P[k] ? k : "" }, P[k] || P[""]);
