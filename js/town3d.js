@@ -3252,7 +3252,8 @@
     th.seed = th.seed || [...(id + fi)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 100003, 7);   // 窗戶造型、配色用
     th.noNudge = !!ov;   // 玩家自己擺過的房間不要幫他挪
     th.pendant = !th.dark;   // 天花板主燈（樣式照風格）；陰暗的房間不開主燈，只靠小燈
-    const ceil = th.ceil || 2.6, area = W * D;
+    th.ceil = Math.max(3.2, (th.ceil || 2.6) + 0.6);   // 挑高：居民放大 1.3 倍（約 2.1 公尺），吊燈不能比頭低
+    const ceil = th.ceil, area = W * D;
     th.pends = th.pends || (area < 44 ? [[th.lampX != null ? th.lampX : 0, th.lampZ != null ? th.lampZ : -0.1]]
       : area < 75 ? [[-W / 4, -0.1], [W / 4, -0.1]]
       : [[-W / 4, -D / 4], [W / 4, -D / 4], [-W / 4, D / 4], [W / 4, D / 4]]);
