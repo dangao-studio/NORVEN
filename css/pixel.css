@@ -1,0 +1,334 @@
+/* ═════════ 諾文小鎮・立體模型展示台（v3.33） ═════════
+ * 疊在 style.css 上面：夜藍面板、燈籠琥珀重點色、方塊鋸齒角、點陣字。
+ * 字只用兩種：中文「精品點陣體 9×9」、數字與英文「Kenney Future Square」。
+ * 精品點陣體的原生格線是 10px，所以字級只用 10／20／30（高解析螢幕小字改 15）。 */
+@font-face { font-family: "BB"; src: url("../fonts/boutique9x9.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KFS"; src: url("../fonts/kenney-future-square.woff2") format("woff2"); font-display: swap; }
+
+:root, html.dark {
+  --night: #1C2233;
+  --night-2: #283048;
+  --night-3: #3A4360;
+  --lantern: #F2B544;
+  --copper: #5E9C84;
+  --stone: #EDE4CF;
+  --stone-dim: #B9B19C;
+
+  --bg: #141927;
+  --bg2: #283048;
+  --card: #1C2233;
+  --ink: #EDE4CF;
+  --ink2: #B9B19C;
+  --ink3: #8A846F;
+  --line: #3A4360;
+  --brass: #F2B544;
+  --brass-soft: #3A3424;
+  --teal: #8ACBB2;
+  --teal-soft: #22382F;
+  --rust: #E5735F;
+  --amber: #F2B544;
+  --shadow: inset 0 4px 0 rgba(255,255,255,.06), inset 0 -4px 0 rgba(0,0,0,.32);
+  --m-ground: #222736; --m-street: #2E3445; --m-street-edge: #3A4155; --m-park: #26392E; --m-water: #1F3A44; --m-rail: #6B6455; --m-plaza: #34302A;
+  --p-wood: #3A3428; --p-tile: #2E3540; --p-rug: #3A2F38; --p-stone: #33333A; --p-item: #55493A; --p-wall: #8C7D68;
+
+  --font: "BB", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-serif: var(--font);
+  --font-num: "KFS", "BB", sans-serif;
+  --fs-s: 10px; --fs-m: 20px; --fs-l: 30px;
+  --px: 4px;
+  /* 方塊面板：四角兩階鋸齒 */
+  --cut: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  /* 小東西：一階 */
+  --cut-s: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  color-scheme: dark;
+}
+/* 高解析螢幕（手機、Retina）：10px 太小，改 15px（2 倍螢幕上剛好是 30 個實際像素） */
+@media (min-resolution: 2dppx) { :root, html.dark { --fs-s: 15px; } }
+
+html, body { background: var(--bg); }
+body { font-size: var(--fs-m); line-height: 1.5; font-synthesis: none; -webkit-font-smoothing: none; -moz-osx-font-smoothing: auto; }
+input, textarea, select, button { font-family: var(--font); font-synthesis: none; }
+b, strong, h1, h2, h3, h4 { font-weight: normal; }
+
+/* ── 去掉圓角（少數一定要圓的除外） ── */
+*, *::before, *::after { border-radius: 0 !important; }
+.ph-shutter, .ph-shutter i, .ring-c, .ctl .ring-o, .fp-minimap, .fp-minimap canvas, .fp-cross i, .ctl-joy, .ctl-joy i, .ctl-load-spin, .ph-btn, .ph-show { border-radius: 50% !important; }
+
+/* ── 方塊面板 ── */
+.card, .sheet, .t3d-card, .t3d-hud, .observing-pill, .news-banner, .toast, .radio, .loc-tile, .res-card, .log-item, .map, .room3d, .plan, .bubble, .next-btn,
+.ph-card, .ph-panel, .ctl-talk, .ctl-panel-in, .wish-banner, .gossip, .item, .fest-row, .news-row, .dex-item, .tl-card, .rel-graph, .region-tabs button, .act-btn,
+.mode-opt, .life-place, .sheet .set-more, .t3d, .fest-banner, .wait-card, .done-card, .rel-row, .watch-cap, .ctl-hint, .t3d-follow, .stage-cast, .top-speed, .brand {
+  clip-path: var(--cut);
+}
+.btn, .chip, .seg, .seg button, .tag, .mood-chip, .search, .icon-btn, .clock-chip, .t3d-hud button, .t3d-regions button, .person-row, .track, .guest, .do-opt, .send-chip,
+.mini-btn, .room-floors, .room-floors button, .room-rot button, .room-edit-btn, .radio-play, .radio-btn, .tl-toggle, .with-chip, .obs-badge, .wish-b-item, .shop-it,
+.hint-dot, .loc-icon, .brand-mark, .link-btn, .msg-b, .chat-ic, .ph-chip, .ph-tabs button, .red-grid button, .room-editor button, .ctl button:not(.ring-o), .sp-mark, .cast-row, .top-speed button {
+  clip-path: var(--cut-s);
+}
+.card, .t3d-card, .loc-tile, .res-card, .log-item, .fest-row, .news-row, .dex-item, .mode-opt, .wish-banner, .gossip, .item, .tl-card, .act-btn, .region-tabs button, .radio {
+  border-color: transparent; box-shadow: var(--shadow);
+}
+/* 被裁掉的元件看不到外框線，鍵盤焦點改用內框 */
+:focus { outline: none; }
+:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--lantern) !important; }
+
+/* ── 按鈕 ── */
+.btn { background: var(--night-2); border: 0; color: var(--ink); font-size: var(--fs-m); font-weight: normal; }
+.btn.primary { background: var(--lantern); color: var(--night); }
+.btn.soft { background: var(--night-2); color: var(--ink); }
+.btn.danger { color: var(--rust); }
+.chip { background: var(--night-2); border: 0; font-weight: normal; }
+.chip.on { background: var(--lantern); color: var(--night); }
+.seg { background: var(--night); padding: 3px; gap: 2px; }
+.seg button { font-weight: normal; }
+.seg button.on { background: var(--lantern); color: var(--night); box-shadow: none; }
+.tag { background: var(--night-2); font-weight: normal; padding: 1px 6px; }
+.tag.rest { background: var(--teal-soft); color: var(--teal); }
+.tag.hint, .tag.asg { background: var(--brass-soft); color: var(--lantern); }
+.next-btn { background: var(--lantern); color: var(--night); font-weight: normal; letter-spacing: .1em; }
+.next-btn.alt { background: var(--copper); color: #fff; }
+.search { background: var(--night); border: 0; box-shadow: inset 0 0 0 2px var(--line); }
+.mode-opt.on { background: var(--brass-soft); }
+.mode-opt.tog .sw { border: 0; font-family: var(--font-num); }
+.mode-opt.tog .sw::before { background: var(--stone); box-shadow: none; }
+.mode-opt.tog.on .sw { background: var(--lantern); color: var(--night); }
+.bar, .radio-bar { height: 4px; }
+.bar > i, .radio-bar i { background: var(--copper); }
+.link-btn { text-decoration: none; }
+
+/* ── 數字用 Kenney Future ── */
+.clock-chip, .time-display, .t3d-speed button, .top-speed button, .bell-n, .tl-time, .news-time, .chat-time, .watch-clock, .ph-val, .shop-wallet b, .brand-text small, .num {
+  font-family: var(--font-num);
+}
+
+/* ── 像素圖示 ── */
+svg.pxi { width: 32px; height: 32px; display: block; shape-rendering: crispEdges; fill: currentColor; flex: none; }
+svg.pxi.s { width: 16px; height: 16px; }
+svg.pxi.m { width: 24px; height: 24px; }
+
+/* ── 頂部 ── */
+.topbar { background: var(--night); border-bottom: 0; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3); gap: 6px; }
+.brand { padding: 0; }
+.brand-mark { width: 32px; height: 32px; background: var(--lantern); color: var(--night); font-family: var(--font); font-weight: normal; font-size: var(--fs-m); }
+.brand-text { font-family: var(--font); font-weight: normal; font-size: var(--fs-m); letter-spacing: .02em; }
+.brand-text small { background: transparent; color: var(--ink2); font-weight: normal; font-size: var(--fs-s); padding: 0; letter-spacing: .04em; }
+.clock-chip { background: var(--night-2); border: 0; font-weight: normal; font-size: var(--fs-m); min-height: 40px; }
+.icon-btn { width: 44px; height: 44px; color: var(--ink); }
+.icon-btn:active { background: var(--night-2); }
+.music-btn.on { background: var(--brass-soft); color: var(--lantern); }
+.bell-btn { width: 44px; }
+.bell-n { background: var(--rust); font-weight: normal; font-size: var(--fs-s); top: 4px; right: 2px; }
+.top-speed { display: none; }
+.preview-banner { background: var(--lantern); color: var(--night); font-weight: normal; }
+
+/* ── 底部導覽：方塊 dock ── */
+.tabbar { background: var(--night); border-top: 0; box-shadow: inset 0 4px 0 rgba(255,255,255,.05); }
+.tab { color: var(--ink2); font-weight: normal; font-size: var(--fs-s); gap: 4px; }
+.tab svg.pxi { width: 32px; height: 32px; }
+.tab.on { color: var(--night); background: var(--lantern); clip-path: var(--cut-s); margin: 6px 4px; height: calc(var(--tab-h) - 12px); }
+.tab.on svg { color: var(--night); }
+
+/* ── 常見文字元件 ── */
+h2.view-title, .sheet h3, .obs-name, .scene-title, .paper-name, .paper-lead h3, .sp-title { font-family: var(--font); font-weight: normal; }
+h2.view-title { font-size: var(--fs-l); }
+.sheet h3 { font-size: var(--fs-l); }
+.sheet h4 { font-weight: normal; }
+.res-name, .log-title, .loc-name, .card3d-head b, .person-row, .dex-item .t, .fest-main b, .wish-b-item b, .chat-main b, .track-n b, .i-n, .g-text, .life-h, .enc-title, .wait-status,
+.mode-opt b, .region-tabs b, .tab, .loc-meta, .scene-meta, .log-meta, .rel-top, .rel-stage, .guest, .act-btn, .obs-badge, .paper-k, .paper-date, .mini-btn, .tl-toggle { font-weight: normal; }
+.res-where, .obs-where, .life-place, .tl-sum, .shop-wallet { background: var(--night-2); }
+.res-where b, .obs-where b, .tl-what b, .card3d-where b { color: var(--teal); font-weight: normal; }
+.obs-badge { background: var(--lantern); color: var(--night); }
+.bubble { background: var(--night-2); border: 0; box-shadow: none; }
+.line.cur .bubble { box-shadow: inset 4px 0 0 var(--lantern); }
+.done-card { background: var(--teal-soft); }
+.paper { background: var(--night); }
+.paper-head { border-bottom: 4px double var(--line); }
+.person-row { background: var(--night-2); }
+.hint-dot { background: var(--night); border: 0; box-shadow: inset 0 0 0 2px var(--lantern); }
+.loc-icon { background: var(--night-2); }
+.loc-tile.home { border: 0; background: color-mix(in srgb, var(--card) 80%, var(--bg)); }
+.loc-tile.hot { box-shadow: var(--shadow), inset 0 0 0 3px var(--lantern); }
+.region-tabs button { background: var(--card); border: 0; }
+.region-tabs button.on { background: var(--lantern); color: var(--night); }
+.region-tabs button.on small { color: var(--night); opacity: .7; }
+.map-label { background: var(--night); color: var(--ink2); font-weight: normal; clip-path: var(--cut-s); }
+.dot-name { background: var(--night); color: var(--ink); font-weight: normal; font-size: var(--fs-s); }
+.dot.me .dot-name { background: var(--lantern); color: var(--night); }
+.toast { background: var(--lantern); color: var(--night); font-weight: normal; }
+.news-banner { background: var(--night); border: 0; font-weight: normal; }
+.news-row.unread { border-left: 0; box-shadow: var(--shadow), inset 4px 0 0 var(--lantern); }
+.observing-pill { background: var(--night); border: 0; font-weight: normal; }
+.fest-banner { background: var(--brass-soft); color: var(--lantern); font-weight: normal; }
+.fest-banner.plain { background: var(--night); color: var(--ink2); }
+.fest-row.today { border: 0; background: var(--brass-soft); box-shadow: inset 0 0 0 3px var(--lantern); }
+.guest { background: var(--night-2); border: 0; }
+.guest.on { background: var(--teal-soft); box-shadow: inset 0 0 0 3px var(--teal); border: 0; }
+.mood-chip { font-weight: normal; }
+.wish-btn { background: var(--brass-soft); color: var(--lantern); border: 0; font-weight: normal; }
+.wish-b-item, .do-opt, .track { background: var(--night-2); border: 0; }
+.track.on { box-shadow: inset 0 0 0 3px var(--lantern); background: var(--night-2); }
+.do-opt.liked { background: var(--brass-soft); box-shadow: inset 0 0 0 2px var(--lantern); }
+.btn.doing { background: var(--teal-soft); color: var(--teal); border: 0; }
+.rel-tg.on, .tag.love { background: #4A2834; color: #F2A9BF; }
+.act-btn.love { background: #3A2430; color: #F2A9BF; border: 0; }
+.act-btn { background: var(--night-2); border: 0; }
+.act-btn.out { background: var(--teal-soft); color: var(--teal); }
+.life-anom { background: #2E2850; color: #DCD2FF; }
+.life-lost { background: #4A3A22; color: #FBEBD0; }
+.tl-item::before { border-radius: 0 !important; }
+.tl-item.now::before { background: var(--lantern); box-shadow: none; }
+.breath { background: var(--teal); }
+
+/* 3D 小鎮外框（非滿版時） */
+.t3d { box-shadow: none; }
+.t3d-hud { background: rgba(28,34,51,.9); box-shadow: inset 0 3px 0 rgba(255,255,255,.06), inset 0 -3px 0 rgba(0,0,0,.3); backdrop-filter: none; -webkit-backdrop-filter: none; padding: 3px; gap: 2px; }
+.t3d-hud button { font-weight: normal; color: var(--ink2); }
+.t3d-hud button.on, .t3d-tools button.on { background: var(--lantern); color: var(--night); }
+.t3d-tools button { display: grid; place-items: center; }
+.t3d-regions button { background: rgba(28,34,51,.9); color: var(--ink); font-weight: normal; box-shadow: none; }
+.t3d-card { background: rgba(28,34,51,.94); }
+.t3d-follow { background: rgba(28,34,51,.9); font-weight: normal; }
+.card3d-head b { font-size: var(--fs-m); }
+
+/* 電台 */
+.radio { background: rgba(28,34,51,.92); border: 0; }
+.radio-play { background: var(--stone); color: var(--night); display: grid; place-items: center; }
+.radio.on .radio-play { background: var(--lantern); color: var(--night); }
+.radio-info b { font-weight: normal; }
+.radio-btn { background: var(--night-2); border: 0; color: var(--ink); display: grid; place-items: center; }
+.radio-btn.on { color: var(--lantern); }
+
+/* 房間的樓層／轉向按鈕 */
+.room-floors { background: rgba(28,34,51,.9); }
+.room-floors button { color: var(--ink2); font-weight: normal; }
+.room-floors button.on { background: var(--lantern); color: var(--night); }
+.room-rot button, .room-edit-btn { background: rgba(28,34,51,.9); color: var(--ink); box-shadow: none; font-weight: normal; }
+
+/* 抽屜 */
+.sheet { background: var(--card); box-shadow: inset 0 4px 0 rgba(255,255,255,.06); }
+.sheet-grip { background: var(--night-3); height: 4px; }
+.sheet-backdrop { background: rgba(10,12,20,.45); }
+
+/* 載入頁 */
+.splash, html.dark .splash { background: var(--night); }
+.sp-mark, html.dark .sp-mark { background: var(--lantern); color: var(--night); font-family: var(--font); font-weight: normal; box-shadow: none; }
+.sp-title { font-weight: normal; color: var(--stone); }
+.sp-sub, .sp-tip { color: var(--ink2); }
+.sp-step { font-weight: normal; }
+.sp-bar, html.dark .sp-bar { background: var(--night-2); height: 8px; }
+.sp-bar i { background: var(--lantern); }
+
+/* 手機傳訊息：本來就是深色，改成方塊 */
+.msg-b { border-radius: 0 !important; }
+
+/* ═════════ 滿版小鎮：遊戲畫面佔滿整個視窗，介面浮在上面 ═════════ */
+body.stage { overflow: hidden; }
+body.stage .view { padding: 0; max-width: none; }
+body.stage .t3d { position: fixed; inset: 0; z-index: 1; height: auto; min-height: 0; max-height: none; clip-path: none; border-radius: 0; }
+body.stage .topbar { position: fixed; left: 0; right: 0; top: 0; background: transparent; box-shadow: none; pointer-events: none; padding-top: calc(var(--safe-t) + 10px); align-items: center; }
+body.stage .topbar > * { pointer-events: auto; }
+body.stage .brand { background: rgba(28,34,51,.9); padding: 6px 14px 6px 8px; box-shadow: var(--shadow); }
+body.stage .clock-chip { background: rgba(28,34,51,.9); box-shadow: var(--shadow); clip-path: var(--cut); min-height: 48px; padding: 0 14px; }
+body.stage .icon-btn { background: rgba(28,34,51,.9); box-shadow: var(--shadow); width: 48px; height: 48px; }
+body.stage .tabbar { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(var(--safe-b) + 10px); padding: 4px; background: rgba(28,34,51,.92); clip-path: var(--cut); box-shadow: var(--shadow); width: min(360px, calc(100% - 20px)); }
+body.stage .tab { height: 56px; }
+body.stage .tab.on { margin: 0 2px; height: 56px; }
+body.stage .news-banner { top: calc(var(--top-h) + var(--safe-t) + 16px); }
+body.stage .toast { top: calc(var(--top-h) + var(--safe-t) + 16px); }
+body.stage .t3d-card { left: 10px; right: 10px; bottom: calc(var(--safe-b) + 84px); }
+body.stage .observing-pill { bottom: calc(var(--safe-b) + 84px); }
+body.stage .t3d-follow { top: calc(var(--top-h) + var(--safe-t) + 70px); }
+/* 手機：上面一條今天＋切換，下面是區域、電台收進音樂鍵 */
+body.stage .town-top { position: fixed; z-index: 20; left: 10px; right: 10px; top: calc(var(--top-h) + var(--safe-t) + 14px); margin: 0; }
+body.stage .town-top .fest-banner { background: rgba(28,34,51,.9); padding: 6px 12px; }
+body.stage .town-top .fest-banner:not(.plain) { background: rgba(58,52,36,.92); }
+body.stage .town-top .party-btn { min-height: 0; }
+body.stage .view-switch { position: fixed; z-index: 20; right: 10px; top: calc(var(--top-h) + var(--safe-t) + 80px); margin: 0; width: auto; }
+body.stage .view-switch button { min-height: 40px; padding: 0 10px; flex: none; }
+body.stage .t3d-speed { top: calc(var(--top-h) + var(--safe-t) + 80px); left: 10px; }
+body.stage .t3d-tools { top: auto; bottom: calc(var(--safe-b) + 140px); right: 10px; }
+body.stage .t3d-regions { bottom: calc(var(--safe-b) + 84px); }
+body.stage .radio { display: none; }
+body.stage .stage-cast { display: none; }
+body.stage.t3d-full .town-top, body.stage.t3d-full .view-switch, body.stage.t3d-full .tabbar, body.stage.t3d-full .topbar { display: none; }
+body.stage.t3d-full .t3d-speed { top: calc(env(safe-area-inset-top) + 10px); }
+body.stage.t3d-full .t3d-regions { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+body.stage.t3d-full .t3d-tools { bottom: calc(env(safe-area-inset-bottom) + 64px); }
+@media (max-width: 420px) { body.stage .brand { display: none; } }
+
+/* 電腦：左邊居民欄＋今天＋電台，上中時間＋流速，右上地點面板，下中 dock，右下鏡頭 */
+@media (min-width: 1000px) {
+  body.stage .topbar { padding: 16px 16px 0; }
+  body.stage .brand { margin-right: 0; }
+  body.stage .clock-chip { margin-left: auto; }
+  body.stage .top-speed { display: flex; gap: 2px; padding: 4px; background: rgba(28,34,51,.9); box-shadow: var(--shadow); margin-right: auto; }
+  body.stage .top-speed button { min-height: 40px; min-width: 48px; padding: 0 10px; border: 0; background: transparent; color: var(--ink2); cursor: pointer; font-size: var(--fs-m); }
+  body.stage .top-speed button.on { background: var(--lantern); color: var(--night); }
+  body.stage .t3d-speed { display: none; }
+  body.stage .stage-cast { display: block; position: fixed; z-index: 20; left: 16px; top: 80px; width: 300px; bottom: 196px; overflow: auto; padding: 14px 10px 10px; background: rgba(28,34,51,.9); box-shadow: var(--shadow); scrollbar-width: thin; scrollbar-color: var(--night-3) transparent; }
+  .stage-cast .sc-h { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px 8px; }
+  .stage-cast .sc-h h2 { margin: 0; font-size: var(--fs-l); font-weight: normal; }
+  .stage-cast .sc-h span { color: var(--ink2); font-size: var(--fs-s); }
+  .cast-row { width: 100%; display: grid; grid-template-columns: 40px 1fr 24px; gap: 10px; align-items: center; padding: 6px 8px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; position: relative; }
+  .cast-row + .cast-row { margin-top: 2px; }
+  .cast-row:hover { background: rgba(255,255,255,.05); }
+  .cast-row.on { background: rgba(242,181,68,.14); box-shadow: inset 4px 0 0 var(--lantern); }
+  .cast-row .pi { width: 40px; height: 40px; border-radius: 0 !important; }
+  .cast-row .nm { display: block; font-size: var(--fs-m); line-height: 1.2; }
+  .cast-row .at { display: block; font-size: var(--fs-s); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+  .cast-row .at b { color: var(--teal); font-weight: normal; }
+  .cast-row .st { color: var(--ink2); }
+  .cast-row .st.zz { color: #8AA0D0; }
+  .cast-row .st.hint { color: var(--lantern); }
+  body.stage .town-top { left: 16px; right: auto; top: auto; bottom: 102px; width: 300px; min-height: 80px; }
+  body.stage .town-top .fest-banner { padding: 8px 12px; }
+  body.stage .radio { display: flex; position: fixed; z-index: 20; left: 16px; bottom: 16px; width: 300px; margin: 0; min-height: 78px; }
+  body.stage .view-switch { top: auto; bottom: 86px; right: 16px; }
+  body.stage .t3d-tools { flex-direction: row; top: auto; bottom: 16px; right: 16px; }
+  body.stage .t3d-regions { left: 50%; right: auto; transform: translateX(-50%); bottom: 104px; }
+  body.stage .tabbar { bottom: 16px; width: 360px; padding-left: 4px; padding-right: 4px; }
+  body.stage .t3d-card { left: auto; right: 16px; top: 80px; bottom: auto; width: 360px; }
+  body.stage .observing-pill { bottom: 100px; }
+  body.stage .sheet { top: 80px; right: 16px; bottom: auto; max-height: calc(100dvh - 180px); width: 380px; max-width: 380px; padding: 16px; clip-path: var(--cut); animation: none; }
+  body.stage .sheet-grip { display: none; }
+  body.stage .sheet-backdrop { background: transparent; }
+  body.stage .t3d-follow { top: 80px; }
+}
+
+/* ── 第一輪截圖修正 ── */
+.mode-opt { border: 0; }
+.mode-opt.on { box-shadow: var(--shadow), inset 0 0 0 3px var(--lantern); }
+.party-btn { padding: 0 14px; font-size: var(--fs-m); }
+.t3d-regions button { font-size: var(--fs-m); }
+body.stage .town-top { align-items: stretch; }
+body.stage .town-top .fest-banner { overflow: hidden; }
+body.stage .town-top .fest-banner:not(.plain) { gap: 0; }
+body.stage .town-top .fest-name .nw { white-space: nowrap; }
+@media (min-width: 1000px) {
+  body.stage .town-top { height: 92px; }
+  body.stage .stage-cast { bottom: 206px; }
+}
+/* 3D／街區圖切換：滿版時只留「切到另一個」那顆 */
+body.stage .view-switch button.on { display: none; }
+body.stage .view-switch { padding: 0; background: transparent; }
+body.stage .view-switch button { background: rgba(28,34,51,.9); color: var(--ink); clip-path: var(--cut-s); box-shadow: var(--shadow); min-height: 44px; padding: 0 12px; }
+/* 手機滿版：今天那條只留一行 */
+body.stage .town-top { height: 52px; }
+body.stage .town-top .fest-focus { display: none; }
+body.stage .town-top .fest-banner { justify-content: center; flex-direction: row !important; align-items: center !important; white-space: nowrap; }
+body.stage .town-top .party-btn { padding: 0 12px; }
+body.stage .t3d-speed { top: calc(var(--top-h) + var(--safe-t) + 76px); }
+body.stage .view-switch { top: calc(var(--top-h) + var(--safe-t) + 76px); }
+@media (max-resolution: 1.99dppx) { .tab { font-size: var(--fs-m); } }
+@media (min-width: 1000px) {
+  body.stage .town-top { height: 72px; bottom: 102px; }
+  body.stage .town-top .fest-focus { display: block; }
+  body.stage .town-top .fest-banner { flex-direction: column !important; align-items: flex-start !important; }
+  body.stage .stage-cast { bottom: 186px; }
+  body.stage .view-switch { top: auto; bottom: 86px; }
+}
+.card3d-act { flex-wrap: wrap; }
+.card3d-act .btn { font-size: var(--fs-m); flex: 1 1 40%; }
+@media (max-resolution: 1.99dppx) { .tab { line-height: 1.2; gap: 2px; } .tab svg.pxi { width: 24px; height: 24px; } }

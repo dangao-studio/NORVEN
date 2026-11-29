@@ -2,7 +2,7 @@
 
 這是一個手機優先的「小鎮觀察」網頁 App（PWA）。世界觀與 16 位角色是使用者的原創設定（時間融合時代 × 蓋亞聯邦，小鎮「諾文」）。使用者想要的感覺是：**他們在一個地方好好活著**，玩家主要是觀察，偶爾互動。
 
-目前版本：v3.28.1
+目前版本：v3.33.0
 
 ---
 
@@ -328,3 +328,15 @@ node tools/validate.js .      # 檢查行程、地點、事件能不能觸發、
 - `deskLife()`：攤開的書（兩頁＋書背）、一支筆、兩本闔起疊著的書、有把手的馬克杯；中式書案、賽博螢幕桌只加馬克杯。
 - `shelfRow()`：書高低、深淺不齊，偶爾一疊平放的書、一本斜靠在旁邊那本上、留一點空隙。
 - `putItem`：室內家具沒給 seed 的，用位置算一個（同一種家具每件的拖鞋顏色、毯子顏色、皺褶位置都不一樣）。
+
+## v3.33.0 新介面：立體模型展示台
+- 使用者選的方向：遊戲畫面佔滿整個視窗，介面像方塊面板浮在上面。字只用兩種：中文「精品點陣體 9×9」（`fonts/boutique9x9.woff2`）、數字與英文「Kenney Future Square」（`fonts/kenney-future-square.woff2`）。授權見 `fonts/README.md`。
+- 全部樣式疊在 `css/pixel.css`（在 style.css 後面載入），style.css 本身只改了字級：所有 `font-size: Npx` 換成 `var(--fs-s)`（≤14.5px）、`var(--fs-m)`（15～24px）、`var(--fs-l)`（≥26px）。**精品點陣體只有 10／20／30px 是清晰的**，所以 fs-s/m/l = 10/20/30；高解析螢幕（≥2dppx，手機、Retina）fs-s 改 15px。以後加樣式也只用這三個變數，不要寫死其他字級。
+- 配色固定夜藍（`--night #1C2233`、`--night-2 #283048`、燈籠琥珀 `--lantern #F2B544` 是唯一重點色、銅綠 `--copper`、石板米 `--stone`），白天／夜晚都一樣，所以設定裡的「介面顏色」拿掉了（`applyTheme` 還在，只是不影響外觀）。
+- 方塊角：`clip-path: var(--cut)`（面板，兩階 4px 鋸齒）和 `var(--cut-s)`（按鈕、標籤，一階 3px）。被裁掉的元件看不到外面的 outline／box-shadow，所以邊框改用 inset 陰影，鍵盤焦點是 `:focus-visible` 內框。圓角全部歸零，只有快門、圓環選單、小地圖、搖桿保留圓形。粗體一律不用（`font-synthesis: none`），點陣字假粗體會糊。
+- 像素圖示：index.html 開頭的 `<svg>` sprite（16 格 `<symbol id="i-…">`），用 `<svg class="pxi"><use href="#i-town"/></svg>`；app.js 有 `PX(id, cls)`（cls：`s` 16px、`m` 24px，預設 32px）。頂部、dock、3D 工具列、電台都換了；內容裡的 emoji（地點圖示、活動）照舊。
+- 滿版小鎮：`body.stage`（`stageOn()`：在小鎮頁、開著 3D、不在操控中）。`.t3d` 變 `position: fixed; inset: 0`，頂部列透明、每個按鈕自己一塊面板，dock 浮在下中。
+  - 手機：上面一條「今天」（一行）＋發起聚會，下面一排流速（左）和「切到街區圖」（右；切換鈕只顯示不是目前的那一個），右下鏡頭工具，下面區域按鈕＋dock。電台在滿版時收起（用頂部音樂鍵）。
+  - 電腦（≥1000px）：左邊居民欄 `#stageCast`（`castHTML`：頭像、名字、在哪、在做什麼、狀態圖示；點了 `showCard3d` 並讓鏡頭跟過去；每分鐘 `updateCast` 更新）、左下今天＋電台、上中時間＋流速（流速改放在頂部 `#topSpeed`，`renderTopSpeed`）、右上名片或地點面板（`.sheet` 在滿版時是浮動面板，背景不變暗）、右下鏡頭工具橫排。
+- 3D 小鎮裡的地名牌和對話泡泡（canvas 畫的）還是原本的字型，之後可以換。
+- 字型是 subset 過的（只含 data/、js/、index.html 用到的字，約 2600 字，80KB）。加了新文字如果出現沒收的字，會改用系統字顯示；要重新產生：用 fontTools `subset`，text 取 data/*.js、js/*.js、index.html 全部字元加 ASCII 和全形標點，`flavor='woff2'`。原始字型在使用者給的「字型.zip」。

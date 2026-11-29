@@ -5,7 +5,7 @@
 <title>諾文小鎮</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="時間融合時代 × 蓋亞聯邦 EL-7：看看諾文的居民正在做什麼。">
-<meta name="theme-color" content="#F3EEE4">
+<meta name="theme-color" content="#1C2233">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,9 +14,41 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preload" href="fonts/boutique9x9.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pixel.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-town" viewBox="0 0 16 16"><rect x="7" y="1" width="2" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="3" y="3" width="10" height="1"/><rect x="1" y="4" width="14" height="2"/><rect x="2" y="6" width="12" height="9"/><rect x="6" y="9" width="4" height="6" fill="#1C2233" style="fill:#1C2233"/></symbol>
+<symbol id="i-people" viewBox="0 0 16 16"><rect x="3" y="2" width="4" height="4"/><rect x="1" y="7" width="8" height="7"/><rect x="10" y="3" width="3" height="3" opacity=".6"/><rect x="9" y="7" width="6" height="6" opacity=".6"/></symbol>
+<symbol id="i-book" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="12"/><rect x="9" y="2" width="5" height="12"/><rect x="7" y="3" width="2" height="11" opacity=".5"/><rect x="3" y="4" width="3" height="1" style="fill:#1C2233"/><rect x="3" y="6" width="3" height="1" style="fill:#1C2233"/><rect x="10" y="4" width="3" height="1" style="fill:#1C2233"/></symbol>
+<symbol id="i-radio" viewBox="0 0 16 16"><rect x="9" y="1" width="1" height="4"/><rect x="1" y="5" width="14" height="9"/><rect x="3" y="7" width="4" height="4" style="fill:#1C2233"/><rect x="9" y="7" width="4" height="1" style="fill:#1C2233"/><rect x="9" y="9" width="4" height="1" style="fill:#1C2233"/></symbol>
+<symbol id="i-cam" viewBox="0 0 16 16"><rect x="5" y="3" width="6" height="2"/><rect x="1" y="5" width="14" height="9"/><rect x="6" y="7" width="4" height="4" style="fill:#1C2233"/><rect x="7" y="8" width="2" height="2"/></symbol>
+<symbol id="i-bell" viewBox="0 0 16 16"><rect x="7" y="1" width="2" height="1"/><rect x="5" y="2" width="6" height="2"/><rect x="4" y="4" width="8" height="6"/><rect x="3" y="10" width="10" height="2"/><rect x="7" y="13" width="2" height="2"/></symbol>
+<symbol id="i-gear" viewBox="0 0 16 16"><rect x="7" y="1" width="2" height="2"/><rect x="7" y="13" width="2" height="2"/><rect x="1" y="7" width="2" height="2"/><rect x="13" y="7" width="2" height="2"/><rect x="3" y="3" width="2" height="2"/><rect x="11" y="3" width="2" height="2"/><rect x="3" y="11" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="4" y="4" width="8" height="8"/><rect x="6" y="6" width="4" height="4" style="fill:#1C2233"/></symbol>
+<symbol id="i-fog" viewBox="0 0 16 16"><rect x="2" y="4" width="10" height="2"/><rect x="4" y="8" width="11" height="2"/><rect x="1" y="12" width="9" height="2"/></symbol>
+<symbol id="i-zz" viewBox="0 0 16 16"><rect x="6" y="3" width="6" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="6" y="8" width="6" height="1"/><rect x="2" y="10" width="4" height="1"/><rect x="4" y="11" width="1" height="1"/><rect x="3" y="12" width="1" height="1"/><rect x="2" y="13" width="4" height="1"/></symbol>
+<symbol id="i-talk" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="7"/><rect x="4" y="10" width="3" height="2"/><rect x="4" y="12" width="1" height="1"/><rect x="5" y="6" width="1" height="1" style="fill:#1C2233"/><rect x="8" y="6" width="1" height="1" style="fill:#1C2233"/><rect x="11" y="6" width="1" height="1" style="fill:#1C2233"/></symbol>
+<symbol id="i-walk" viewBox="0 0 16 16"><rect x="7" y="1" width="3" height="3"/><rect x="6" y="5" width="4" height="5"/><rect x="4" y="6" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/><rect x="5" y="10" width="2" height="5"/><rect x="9" y="10" width="2" height="3"/><rect x="10" y="13" width="2" height="2"/></symbol>
+<symbol id="i-cup" viewBox="0 0 16 16"><rect x="3" y="5" width="8" height="8"/><rect x="11" y="6" width="3" height="1"/><rect x="13" y="7" width="1" height="3"/><rect x="11" y="10" width="3" height="1"/><rect x="5" y="2" width="1" height="2" opacity=".5"/><rect x="8" y="1" width="1" height="3" opacity=".5"/></symbol>
+<symbol id="i-lens" viewBox="0 0 16 16"><rect x="4" y="2" width="5" height="1"/><rect x="3" y="3" width="1" height="5"/><rect x="9" y="3" width="1" height="5"/><rect x="4" y="8" width="5" height="1"/><rect x="2" y="4" width="1" height="3"/><rect x="10" y="4" width="1" height="3"/><rect x="9" y="9" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="13" y="13" width="2" height="2"/></symbol>
+<symbol id="i-lantern" viewBox="0 0 16 16"><rect x="7" y="1" width="2" height="2"/><rect x="5" y="3" width="6" height="1"/><rect x="4" y="4" width="8" height="8"/><rect x="5" y="12" width="6" height="1"/><rect x="7" y="13" width="2" height="2"/><rect x="6" y="6" width="4" height="4" opacity=".55" style="fill:#1C2233"/></symbol>
+<symbol id="i-play" viewBox="0 0 16 16"><rect x="5" y="3" width="2" height="10"/><rect x="7" y="4" width="2" height="8"/><rect x="9" y="5" width="2" height="6"/><rect x="11" y="7" width="1" height="2"/></symbol>
+<symbol id="i-home" viewBox="0 0 16 16"><rect x="7" y="1" width="2" height="4"/><rect x="7" y="11" width="2" height="4"/><rect x="1" y="7" width="4" height="2"/><rect x="11" y="7" width="4" height="2"/><rect x="6" y="6" width="4" height="4"/></symbol>
+<symbol id="i-label" viewBox="0 0 16 16"><rect x="2" y="3" width="9" height="10"/><rect x="11" y="4" width="1" height="8"/><rect x="12" y="5" width="1" height="6"/><rect x="13" y="7" width="1" height="2"/><rect x="4" y="7" width="2" height="2" style="fill:#1C2233"/></symbol>
+<symbol id="i-rot" viewBox="0 0 16 16"><rect x="4" y="2" width="7" height="2"/><rect x="2" y="4" width="2" height="7"/><rect x="4" y="11" width="7" height="2"/><rect x="11" y="9" width="2" height="2"/><rect x="10" y="1" width="2" height="1"/><rect x="11" y="2" width="2" height="2"/><rect x="10" y="4" width="2" height="1"/></symbol>
+<symbol id="i-music" viewBox="0 0 16 16"><rect x="6" y="2" width="8" height="2"/><rect x="6" y="4" width="2" height="7"/><rect x="12" y="4" width="2" height="6"/><rect x="3" y="10" width="5" height="4"/><rect x="9" y="9" width="5" height="4"/></symbol>
+<symbol id="i-pause" viewBox="0 0 16 16"><rect x="4" y="3" width="3" height="10"/><rect x="9" y="3" width="3" height="10"/></symbol>
+<symbol id="i-next" viewBox="0 0 16 16"><rect x="3" y="3" width="2" height="10"/><rect x="5" y="4" width="2" height="8"/><rect x="7" y="5" width="2" height="6"/><rect x="9" y="7" width="1" height="2"/><rect x="11" y="3" width="2" height="10"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 16 16"><rect x="1" y="4" width="4" height="2"/><rect x="5" y="6" width="2" height="2"/><rect x="7" y="8" width="2" height="2"/><rect x="9" y="10" width="4" height="2"/><rect x="1" y="10" width="4" height="2"/><rect x="9" y="4" width="4" height="2"/><rect x="13" y="2" width="1" height="6"/><rect x="14" y="3" width="1" height="4"/><rect x="13" y="8" width="1" height="6"/><rect x="14" y="9" width="1" height="4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 16 16"><rect x="5" y="1" width="6" height="1"/><rect x="4" y="2" width="8" height="6"/><rect x="5" y="8" width="6" height="2"/><rect x="6" y="10" width="4" height="2"/><rect x="7" y="12" width="2" height="3"/><rect x="7" y="4" width="2" height="2" style="fill:#1C2233"/></symbol>
+<symbol id="i-tv" viewBox="0 0 16 16"><rect x="5" y="1" width="1" height="2"/><rect x="10" y="1" width="1" height="2"/><rect x="6" y="3" width="4" height="1"/><rect x="1" y="4" width="14" height="9"/><rect x="3" y="6" width="8" height="5" style="fill:#1C2233"/><rect x="12" y="6" width="2" height="2" opacity=".5" style="fill:#1C2233"/><rect x="3" y="13" width="2" height="2"/><rect x="11" y="13" width="2" height="2"/></symbol>
+<symbol id="i-full" viewBox="0 0 16 16"><rect x="1" y="1" width="5" height="2"/><rect x="1" y="3" width="2" height="3"/><rect x="10" y="1" width="5" height="2"/><rect x="13" y="3" width="2" height="3"/><rect x="1" y="13" width="5" height="2"/><rect x="1" y="10" width="2" height="3"/><rect x="10" y="13" width="5" height="2"/><rect x="13" y="10" width="2" height="3"/></symbol>
+<symbol id="i-more" viewBox="0 0 16 16"><rect x="2" y="7" width="3" height="3"/><rect x="7" y="7" width="3" height="3"/><rect x="12" y="7" width="3" height="3"/></symbol>
+<symbol id="i-rotr" viewBox="0 0 16 16"><rect x="5" y="2" width="7" height="2"/><rect x="12" y="4" width="2" height="7"/><rect x="5" y="11" width="7" height="2"/><rect x="3" y="9" width="2" height="2"/><rect x="4" y="1" width="2" height="1"/><rect x="3" y="2" width="2" height="2"/><rect x="4" y="4" width="2" height="1"/></symbol>
+<symbol id="i-party" viewBox="0 0 16 16"><rect x="2" y="12" width="3" height="3"/><rect x="4" y="9" width="3" height="4"/><rect x="6" y="6" width="3" height="4"/><rect x="8" y="4" width="2" height="3"/><rect x="10" y="1" width="1" height="2"/><rect x="12" y="3" width="2" height="1"/><rect x="11" y="6" width="3" height="1"/><rect x="13" y="8" width="1" height="2"/><rect x="9" y="9" width="2" height="1"/></symbol>
+</svg>
 <script>(function(){var h=new Date().getHours()+new Date().getMinutes()/60;if(h>=19||h<5.5)document.documentElement.classList.add("dark");})();</script>
 <div id="splash" class="splash" aria-live="polite">
   <div class="sp-inner">
@@ -38,10 +70,10 @@
     <button class="clock-chip" id="clockChip" type="button" aria-label="時間與設定">
       <span id="clockText">--</span>
     </button>
-    <button class="icon-btn music-btn" id="musicBtn" type="button" aria-label="播放 lofi 音樂">🎵</button>
-    <button class="icon-btn bell-btn" id="bellBtn" type="button" aria-label="小鎮動態通知">🔔<span class="bell-n" id="bellN" hidden></span></button>
-    <button class="icon-btn" id="settingsBtn" type="button" aria-label="設定">
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>
+    <div class="top-speed" id="topSpeed" role="group" aria-label="時間流速"></div>
+    <button class="icon-btn music-btn" id="musicBtn" type="button" aria-label="播放 lofi 音樂"><svg class="pxi m" aria-hidden="true"><use href="#i-music"/></svg></button>
+    <button class="icon-btn bell-btn" id="bellBtn" type="button" aria-label="小鎮動態通知"><svg class="pxi m" aria-hidden="true"><use href="#i-bell"/></svg><span class="bell-n" id="bellN" hidden></span></button>
+    <button class="icon-btn" id="settingsBtn" type="button" aria-label="設定"><svg class="pxi m" aria-hidden="true"><use href="#i-gear"/></svg>
     </button>
   </header>
   <div class="preview-banner" id="previewBanner" hidden>小鎮時間・進度與台灣時間分開保存</div>
@@ -52,14 +84,11 @@
   <button class="observing-pill" id="obsPill" type="button" hidden></button>
 
   <nav class="tabbar" aria-label="主要導覽">
-    <button type="button" data-nav="town" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="currentColor"/></svg>
+    <button type="button" data-nav="town" class="tab"><svg class="pxi" aria-hidden="true"><use href="#i-town"/></svg>
       <span>小鎮</span></button>
-    <button type="button" data-nav="residents" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="currentColor"/><path d="M2.5 20c0-3.8 2.9-6.5 6.5-6.5s6.5 2.7 6.5 6.5z" fill="currentColor"/><circle cx="17" cy="9" r="2.8" fill="currentColor" opacity=".55"/><path d="M15.5 13.6c3.3-.4 6 1.9 6 5.4h-4.3c0-2-.6-3.8-1.7-5.4z" fill="currentColor" opacity=".55"/></svg>
+    <button type="button" data-nav="residents" class="tab"><svg class="pxi" aria-hidden="true"><use href="#i-people"/></svg>
       <span>居民</span></button>
-    <button type="button" data-nav="log" class="tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h10l4 4v13a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 7v2h8v-2zm0 4v2h6v-2z" fill="currentColor"/></svg>
+    <button type="button" data-nav="log" class="tab"><svg class="pxi" aria-hidden="true"><use href="#i-book"/></svg>
       <span>日誌</span></button>
   </nav>
 
