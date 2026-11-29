@@ -114,15 +114,51 @@
       default: B(0.2, 0.1, 0.2, 0xE8E0D0, x, y, z); B(0.1, 0.1, 0.1, 0x8A5E3E, x, y + 0.1, z);                          // 杯子
     }
   }
+  // 書櫃的一層（v3.32 生活感）：書高低不齊、偶爾一本斜靠、一疊平放的書、留一點空隙、小擺飾
   function shelfRow(B, x0, x1, y, z, seed, pal, booksOnly) {
-    let x = x0, i = seed || 0;
+    let x = x0, i = seed || 0, lastUp = false;
     while (x < x1 - 0.05) {
-      if (!booksOnly && hashI(i, seed, 4) < 0.28 && x < x1 - 0.2) { trinket(B, x + 0.1, y, z, i + seed); x += 0.25; }
-      else { const h = 0.2 + ((i * 7) % 3) * 0.05, lean = hashI(i, seed, 2) < 0.1; B(0.1, lean ? 0.15 : h, 0.2, pick(pal || BOOKS, i * 3 + 1), x + 0.05, y, z); x += 0.1; if ((i * 5) % 7 === 3) x += 0.1; }
+      const r = hashI(i, seed, 4);
+      if (!booksOnly && r < 0.2 && x < x1 - 0.2) { trinket(B, x + 0.1, y, z, i + seed); x += 0.25; lastUp = false; }
+      else if (r < 0.32 && x < x1 - 0.25) {   // 一疊平放的書（兩三本，大小不一）
+        const n = 2 + (i % 2); for (let k = 0; k < n; k++) B(0.2 + (k === 0 ? 0.1 : 0), 0.1, 0.2 - (k === n - 1 ? 0.05 : 0), pick(pal || BOOKS, i * 3 + k * 2), x + 0.12 + (k % 2) * 0.03, y + k * 0.1, z);
+        x += 0.3; lastUp = false;
+      } else if (r < 0.38 && lastUp && x < x1 - 0.15) {   // 斜靠在旁邊那本上：底下往外、上面往裡
+        const c = pick(pal || BOOKS, i * 3 + 1); B(0.1, 0.1, 0.2, c, x + 0.05, y, z); B(0.1, 0.1, 0.2, c, x + 0.05, y + 0.1, z); B(0.1, 0.1, 0.2, c, x - 0.03, y + 0.2, z);
+        x += 0.15; lastUp = false;
+      } else if (r > 0.95) { x += 0.15; lastUp = false; }   // 空隙
+      else { const h = 0.2 + ((i * 7) % 3) * 0.05 + (hashI(i, seed, 8) < 0.2 ? 0.05 : 0); B(0.1, h, 0.2 - (hashI(i, seed, 9) < 0.3 ? 0.05 : 0), pick(pal || BOOKS, i * 3 + 1), x + 0.05, y, z); x += 0.1; lastUp = true; if ((i * 5) % 7 === 3) x += 0.1; }
       i++;
     }
   }
   function shelfTop(B, x0, x1, y, z, seed) { for (let x = x0 + 0.05, k = 0; x < x1; x += 0.3, k++) if (hashI(k, seed, 6) < 0.7) trinket(B, x, y, z, k * 3 + seed); }
+  /* ── 生活感（v3.32）：床上的小抱枕、掀開的被角、歪一點的枕頭、床尾的拖鞋；沙發扶手上搭一條毯子；
+   * 書桌上攤開的書、馬克杯、筆。不放在座位和床中間（town3d 用 topAt 量坐、躺的高度） */
+  function bedLife(B, c, sd, sheet) {
+    // 枕頭前面一個小抱枕（顏色跟被子對比一點），有的床兩個
+    const cu = pick([0xE8B860, 0xD88A8A, 0x8AB0C8, 0xB8D0A0, 0xC8A8D8], sd), cu2 = mix(cu, 0xFFFFFF, 0.3);
+    B(0.2, 0.2, 0.1, cu, (sd % 2 ? -0.18 : 0.18), 0.4, -0.45, 0, (i, j) => (i + j) % 2 ? cu : cu2);
+    if (sd % 3 === 0) B(0.2, 0.1, 0.2, cu2, (sd % 2 ? 0.12 : -0.12), 0.45, -0.42);
+    const side = sd % 2 ? 1 : -1;   // 被子一角掀開，露出床單
+    for (let i = 0; i < 3; i++) for (let k = 0; k <= i; k++) B(0.1, 0.1, 0.1, sheet || 0xF4F0E8, side * (0.4 - k * 0.1), 0.35, -0.25 + i * 0.1);
+    B(0.3, 0.1, 0.2, mix(0xFFFFFF, c, 0.15), side * -0.2, 0.5, -0.6);   // 歪一點、疊上去的枕頭
+    if (sd % 3 !== 2) { const sc = pick([0xE8A0A0, 0x9AB8D8, 0xD8C8A0, 0xB8A0D0], sd); B(0.1, 0.1, 0.2, sc, -0.15, 0, 1.05); B(0.1, 0.1, 0.2, sc, 0.0, 0, 1.1); }   // 拖鞋
+  }
+  function sofaLife(B, c, sd) {
+    const t = pick([0xD8C8A0, 0x9AB8A8, 0xC88E8E, 0xA8A0C8], sd), t2 = mix(t, 0xFFFFFF, 0.25), side = sd % 2 ? 1 : -1;
+    for (let k = 0; k < 6; k++) B(0.2, 0.1, 0.1, k % 2 ? t : t2, side * 0.85, 0.65, -0.3 + k * 0.1);   // 搭在扶手上的毯子
+    for (let y = 0.25; y < 0.65; y += 0.1) for (let k = 0; k < 6; k++) B(0.1, 0.1, 0.1, k % 2 ? t : t2, side * 0.98, y, -0.3 + k * 0.1);
+  }
+  function deskLife(Bt, sd, y, own) {
+    const pc = pick(BOOKS, sd);
+    if (!own) {   // 攤開的書：兩頁白紙、中間書背，旁邊一支筆
+      Bt(0.2, 0.1, 0.25, 0xF4F0E4, -0.17, y, 0.05); Bt(0.2, 0.1, 0.25, 0xEDE6D6, 0.05, y, 0.05); Bt(0.1, 0.1, 0.25, pc, -0.06, y, 0.05);
+      Bt(0.1, 0.1, 0.1, 0x3A3A3A, -0.16, y + 0.1, 0.0); Bt(0.1, 0.1, 0.1, 0x3A3A3A, -0.08, y + 0.1, 0.05);
+      Bt(0.2, 0.1, 0.3, pick(BOOKS, sd + 3), -0.38, y, -0.12); Bt(0.2, 0.1, 0.3, pick(BOOKS, sd + 5), -0.37, y + 0.1, -0.1);   // 闔起來疊著的兩本
+    }
+    const mug = pick([0xF4F0E8, 0xD86A4A, 0x5A8AA8, 0xE8C84A], sd + 1);   // 馬克杯（有把手）
+    Bt(0.1, 0.1, 0.1, mug, 0.25, y, 0.1); Bt(0.1, 0.1, 0.1, mug, 0.25, y + 0.1, 0.1); Bt(0.1, 0.1, 0.1, mug, 0.33, y + 0.05, 0.1);
+  }
   /* ── 跟著房間風格的家具（v3.31）──
    * o.st：E 歐式（預設，也是更細的版本）、C 中式（明式紅木）、J 日式（淺木、紙、榻榻米）、Y 賽博（金屬、發光條）
    * 尺寸、座位和床面高度跟原本一樣（town3d 的座位、睡覺位置不用改）；布料用房間配好的顏色 c */
@@ -144,6 +180,7 @@
         B(1.1, 1.0, 0.1, fr, 0, 0, -0.9, 0, (i, j, k, ni, nj) => (j === nj - 1 || i === 0 || i === ni - 1) ? frD : (j > 4 && j < nj - 2 && i > 1 && i < ni - 2 && (i - 2) % 4 !== 3) ? frL : fr);
         B(1.2, 0.1, 0.2, frD, 0, 1.0, -0.9);
         B(1.1, 0.55, 0.1, fr, 0, 0, 0.9, 0, (i, j, k, ni, nj) => (j === nj - 1 || i === 0 || i === ni - 1) ? frD : fr);
+        bedLife(B, c, o.seed || 0);
       },
       C: (o, B, c) => {   // 架子床：四根柱子、頂上的楣板、床頭和兩側的欄板、錦緞被
         for (const sx of [-0.5, 0.5]) for (const sz of [-0.9, 0.9]) B(0.1, 2.1, 0.1, RW, sx, 0, sz);
@@ -156,6 +193,7 @@
         B(1.0, 0.1, 1.8, 0xF0E4C8, 0, 0.25, 0);
         B(1.0, 0.1, 1.2, c, 0, 0.35, 0.25, 0, (i, j, k) => (i + k) % 5 === 0 ? BRASS : (i % 4 === 0 ? mix(c, 0x000000, 0.15) : c));
         B(0.6, 0.15, 0.25, 0xF0D8A8, 0, 0.35, -0.65, 0, (i, j, k) => i === 0 || i === 5 ? LAQ : 0xF0D8A8);
+        bedLife(B, c, o.seed || 0, 0xF0E4C8);
       },
       J: (o, B, c) => {   // 低床：木頭平台比床墊寬一圈、厚床墊、紙門樣式的床頭板
         B(1.1, 0.2, 1.8, JW, 0, 0, 0, 0, (i, j) => j === 0 ? JWD : JW);   // 大小跟原本的床一樣（1.1×1.8），不會擠到旁邊的東西
@@ -163,6 +201,7 @@
         B(0.9, 0.1, 1.05, c, 0, 0.35, 0.3, 0, (i, j, k) => k % 4 === 0 ? mix(c, 0xFFFFFF, 0.2) : c);
         B(0.55, 0.1, 0.25, 0xFFFFFF, 0, 0.35, -0.55);
         B(1.1, 0.9, 0.1, PAPER, 0, 0.2, -0.85, 0, (i, j, k, ni, nj) => (i === 0 || i === ni - 1 || j === 0 || j === nj - 1 || i % 4 === 0 || j % 3 === 0) ? JWD : PAPER);
+        bedLife(B, c, o.seed || 0, 0xF8F4EC);
       },
       Y: (o, B, c) => {   // 金屬床架：底下一圈發光條、斜切的床頭板中間一道光
         B(1.0, 0.15, 1.8, MT, 0, 0.05, 0); B(0.9, 0.05, 1.7, NEON, 0, 0, 0, F_GLOW, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? NEON : null);
@@ -171,6 +210,7 @@
         B(0.6, 0.1, 0.25, 0xE0E4EA, 0, 0.35, -0.65);
         B(1.1, 1.0, 0.1, MT2, 0, 0, -0.9, 0, (i, j, k, ni, nj) => j === 6 && i > 0 && i < ni - 1 ? NEON : (j === nj - 1 && (i < 2 || i > ni - 3)) ? null : MT2);
         B(0.1, 0.1, 0.1, NEON, 0, 0.6, -0.9, F_GLOW); B.light(0, 0.7, -0.6, NEON, 0.3);
+        bedLife(B, c, o.seed || 0, 0xC8CCD4);
       }
     },
     sofa: {
@@ -183,6 +223,8 @@
         B(1.8, 0.5, 0.1, d, 0, 0.3, -0.35);
         for (const sx of [-0.85, 0.85]) { B(0.2, 0.45, 0.8, d, sx, 0.1, -0.05); B(0.2, 0.1, 0.8, l, sx, 0.55, -0.05); }
         B(0.3, 0.3, 0.1, o.pillow || 0xF4E1A6, -0.5, 0.45, -0.12); B(0.3, 0.3, 0.1, mix(o.pillow || 0xF4E1A6, 0xFFFFFF, 0.3), 0.55, 0.45, -0.12, 0, (i, j) => (i + j) % 2 ? mix(o.pillow || 0xF4E1A6, 0xFFFFFF, 0.3) : (o.pillow || 0xF4E1A6));
+        B(0.3, 0.2, 0.1, mix(o.pillow || 0xF4E1A6, 0x000000, 0.15), -0.35, 0.45, -0.05);   // 第二個抱枕歪靠在前面
+        sofaLife(B, c, o.seed || 0);
       },
       C: (o, B, c) => {   // 羅漢床：紅木台座、三面圍板（格子窗花）、座褥
         for (const sx of [-0.9, 0.9]) for (const sz of [-0.3, 0.3]) B(0.1, 0.2, 0.1, RWD, sx, 0, sz);
@@ -198,6 +240,7 @@
         B(1.6, 0.35, 0.15, mix(c, 0xFFFFFF, 0.08), 0, 0.4, -0.28);
         for (const sx of [-0.85, 0.85]) B(0.1, 0.45, 0.75, JW, sx, 0.25, 0, 0, (i, j, k) => j === 4 || k % 2 === 0 ? JW : null);
         B(1.8, 0.1, 0.1, JW, 0, 0.75, -0.35);
+        B(0.3, 0.3, 0.1, mix(c, 0xFFFFFF, 0.35), -0.5, 0.4, -0.15); sofaLife(B, c, (o.seed || 0) + 1);
       },
       Y: (o, B, c) => {   // 低矮的模組沙發：深色底座、底下一圈霓虹、斜角扶手
         B(1.8, 0.15, 0.75, MT2, 0, 0.05, 0); B(1.7, 0.05, 0.65, NEON2, 0, 0, 0, F_GLOW, (i, j, k, ni, nj, nk) => (i === 0 || k === nk - 1 || i === ni - 1) ? NEON2 : null);
@@ -206,6 +249,7 @@
         B(1.8, 0.45, 0.15, mix(d, 0x000000, 0.2), 0, 0.3, -0.3, 0, (i, j, k, ni, nj) => j === nj - 2 ? NEON : mix(d, 0x000000, 0.2));
         for (const sx of [-0.85, 0.85]) B(0.15, 0.35, 0.75, MT, sx, 0.2, 0);
         B(0.3, 0.25, 0.1, NEON, 0.5, 0.35, -0.18, F_GLOW);
+        sofaLife(B, c, o.seed || 0);
       }
     },
     nightstand: {
@@ -440,7 +484,7 @@
         const Bt = lift(B, 0.6, 0.1);
         const own = deskBody(Bt, CUR_ST, c);   // 中式書案、賽博螢幕桌自己帶桌上的東西
         chairV(B, 0, 0.6, 0, -1, 0x6B5A4A);
-        if (!own) { Bt(0.2, 0.1, 0.3, 0xC0603F, -0.25, 0.7, -0.05); Bt(0.3, 0.1, 0.2, 0xFFFFFF, 0.15, 0.7, 0.05); }
+        deskLife(Bt, o.seed || 0, 0.7, own);
         if (o.papers) for (let i = 0; i < 3; i++) Bt(0.2, 0.1 + i * 0.1, 0.3, 0xF4F0E8, -0.3 + i * 0.25, 0.7, -0.1);
         if (o.lamp !== false && CUR_ST === "J") { Bt(0.2, 0.3, 0.2, PAPER, 0.38, 0.7, -0.12, F_GLOW, (i, j) => j === 2 ? JWD : PAPER); Bt.light(0.38, 0.85, -0.1, 0xFFC890, 0.45); }
         else if (o.lamp !== false && CUR_ST !== "Y") { Bt(0.1, 0.3, 0.1, 0x3B3F4A, 0.4, 0.7, -0.15); Bt(0.2, 0.1, 0.2, 0xFFE6A8, 0.4, 1.0, -0.1, F_GLOW); Bt.light(0.4, 1.0, -0.1, 0xFFB060, 0.5); }
@@ -1976,6 +2020,7 @@
     const putItem = (i, type, o, x, z) => {
       if (theme.outdoor && o.k == null && OUTK[type]) o = Object.assign({}, o, { k: OUTK[type] });
       if (!theme.outdoor && theme.style && o.st == null) o = Object.assign({}, o, { st: theme.style });   // 家具跟著房間風格（v3.31）
+      if (!theme.outdoor && o.seed == null) o = Object.assign({}, o, { seed: (Math.round(x * 7 + 50) * 13 + Math.round(z * 11 + 50)) & 255 });   // 同一種家具每件長得有點不一樣（v3.32）
       if (fkOf(type) !== 1) o = Object.assign({}, o, { fk: fkOf(type) });   // 座位位置跟著家具放大（town3d spotsOf 用）
       if (!theme.outdoor && WALLHANG.test(type)) [x, z] = flushWall(ctx, type, o, x, z);
       const Gt = new Grid();
