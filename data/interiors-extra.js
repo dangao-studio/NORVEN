@@ -20,7 +20,7 @@
     "天使的閣樓": { size: [6.5, 5.5], cut: [1.8, 1.4], t: { wallPat: "dots", wall3: 0xE8E0F4, floorPat: "plank", lampC: 0xFFF0D0, ceil: 2.4 }, add: ["shelf", "readchair", "mirror"] },
     "梅魯塔的塔屋": { size: [7.5, 7], t: { wallPat: "brick", wall3: 0x2E2234, floorPat: "stone", floor: [0x5A5248, 0x4E4840, 0x625A50], seam: 0x3A342E, lampC: PURPLE, ceil: 3.0 }, add: ["shelf", "globe", "telescope", "scrolls", "readchair", ["kettle", { at: [0.22, 0] }]] },
     "沙布堤亞宿舍": { size: [6.5, 5.5], t: { wallPat: "pin", wall3: 0xDCE4EC, floorPat: "plank", lampC: WHITE }, add: ["clothes", ["poster", { at: [0.34, 0] }], ["kettle", { at: [0.29, 0.15] }]] },
-    "艾比所工科宿舍": { size: [6.5, 5.5], t: { wallPat: "check", wall3: 0xC8D0D8, floorPat: "tile", lampC: COOL }, add: ["radios", "shelf", ["arcade", { at: [0.5, 0] }]] },
+    "艾比所工科宿舍": { size: [6.5, 5.5], t: { wallPat: "check", wall3: 0xC8D0D8, floorPat: "tile", lampC: COOL }, add: ["radios", "shelf", ["arcade", { at: [-0.05, 0.74], rot: 90 }]] },
     /* ── 店家、工作的地方 ── */
     "史威特偵探社#0": { size: [9.5, 7.5], cut: [2.2, 1.6], t: { wallPat: "stripe", wall3: 0xE0D4B4, floorPat: "herring", lampC: AMBER }, add: ["filing", "filing", "typewriter", "globe", "record", "readchair", "map", "kettle"] },
     "史威特偵探社#1": { size: [8, 6.5], t: { wallPat: "dots", wall3: 0xFFFFFF, floorPat: "plank", lampC: PINK }, add: ["vanity", "clothes", ["mirror", { at: [0.3, 0.04] }], "poster"] },
