@@ -747,8 +747,13 @@
    * dome 碗型吊燈、chandelier 燭台吊燈、flush 吸頂燈、lantern 紙燈籠、bulbs 燈泡串、industrial 工業風燈罩
    * 燈光是柔和的點光（不投影子），所以不會有從上往下打的硬陰影 */
   const CEIL_STYLES = ["dome", "chandelier", "flush", "lantern", "bulbs", "industrial"];
-  function ceilLamp(G, lx, lz, H, style, th, lights) {
-    const set = (x, y, z, c, f) => G.set(lx + x, y, lz + z, c, f || 0);
+  // 吊燈類（吸頂燈以外）：挑高的房間可以把燈往下垂（th.lampDrop 公尺），吊桿／電線跟著接到天花板
+  const isHanging = style => style !== "flush";
+  const ceilStyleOf = th => CEIL_STYLES.indexOf(th.ceilStyle) >= 0 ? th.ceilStyle : CEIL_STYLES[(th.seed || 0) % CEIL_STYLES.length];
+  function ceilLamp(G, lx, lz, H0, style, th, lights) {
+    const drop = isHanging(style) ? Math.max(0, Math.round((th.lampDrop || 0) / V)) : 0, H = H0 - drop;
+    const top = [];
+    const set = (x, y, z, c, f) => { G.set(lx + x, y, lz + z, c, f || 0); if (y === H - 1) top.push([x, z, c]); };
     const glowC = th.bulbC || 0xFFE6B0, metal = th.lampMetal || 0x3A3430, brass = 0xC89A4A, col = th.lampC || 0xFFB870;
     let ly = H - 6;
     switch (style) {
@@ -784,6 +789,7 @@
         ly = H - 9;
       }
     }
+    if (drop) for (const [x, z, c] of top) for (let y = H; y < H0; y++) G.set(lx + x, y, lz + z, c, 0);
     lights.push({ x: (lx + 0.5) * V, y: ly * V, z: (lz + 0.5) * V, color: col, power: 1.3, ceil: true });
   }
 
@@ -942,7 +948,7 @@
     // 天花板主燈：小房間一盞、中房間兩盞、大房間四盞
     if (!theme.outdoor && theme.pendant !== false) {
       const H = theme.ceil ? Math.round(theme.ceil / V) : 26, area = W * D;
-      const style = CEIL_STYLES.indexOf(theme.ceilStyle) >= 0 ? theme.ceilStyle : CEIL_STYLES[(theme.seed || 0) % CEIL_STYLES.length];
+      const style = ceilStyleOf(theme);
       const pends = theme.pends || (area < 44 ? [[0, -0.2]] : area < 75 ? [[-W / 4, -0.2], [W / 4, -0.2]] : [[-W / 4, -D / 4], [W / 4, -D / 4], [-W / 4, D / 4], [W / 4, D / 4]]);
       for (const [px, pz] of pends) ceilLamp(G, Math.round(px / V), Math.round(pz / V), H, style, theme, lights);
     }
@@ -1414,5 +1420,5 @@
     }
     return { C, nx, nz, x0, z0, data, lift };
   }
-  N.voxRoom = { build, V, _k: { Grid, vfurn, placer, toMeshes, mix, hashI, F_GLOW, F_WIN, F_NOAO, F_WATER, F_DECK } };
+  N.voxRoom = { build, V, ceilStyleOf, isHanging, _k: { Grid, vfurn, placer, toMeshes, mix, hashI, F_GLOW, F_WIN, F_NOAO, F_WATER, F_DECK } };
 })();
