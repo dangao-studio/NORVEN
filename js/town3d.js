@@ -641,9 +641,11 @@
       case "beanbag": {
         const m = add(g, new T.SphereGeometry(0.42, 12, 8), mat(c), 0, 0.2, 0, false); m.scale.y = 0.55;
         sp.push({ x: 0, z: 0.05, pose: "sit", tag: "relax", y: 0.28 }); break; }
-      case "bench2":
-        fb(g, 1.3, 0.07, 0.4, c, 0, 0.4, 0); fb(g, 0.08, 0.4, 0.35, c, -0.55, 0, 0); fb(g, 0.08, 0.4, 0.35, c, 0.55, 0, 0);
-        sp.push({ x: -0.32, z: 0.02, pose: "sit", tag: "relax", y: 0.44 }, { x: 0.32, z: 0.02, pose: "sit", tag: "relax", y: 0.44 }); break;
+      case "bench2": {   // 長一點的長椅坐得下更多人（2 公尺坐三個）
+        const L = o.len || 1.3, n = Math.max(2, Math.floor(L / 0.62));
+        fb(g, L, 0.07, 0.4, c, 0, 0.4, 0); fb(g, 0.08, 0.4, 0.35, c, -(L / 2 - 0.1), 0, 0); fb(g, 0.08, 0.4, 0.35, c, L / 2 - 0.1, 0, 0);
+        for (let i = 0; i < n; i++) sp.push({ x: (i - (n - 1) / 2) * Math.min(0.64, (L - 0.4) / (n - 1)), z: 0.02, pose: "sit", tag: "relax", y: 0.44 });
+        break; }
       case "table": {
         const n = o.seats == null ? 2 : o.seats, w = n > 2 ? 1.15 : 0.8;
         fb(g, w, 0.06, 0.7, c, 0, 0.55, 0);
@@ -795,7 +797,7 @@
         fb(g, 0.6, 0.5, 0.6, 0x9C7A55, 0, 0, 0); fb(g, 0.5, 0.4, 0.5, 0x8A6A4A, 0.1, 0.5, -0.05); fb(g, 0.45, 0.45, 0.45, 0x9C7A55, 0.6, 0, 0.1);
         break;
       // 可以自己去用的東西（data/doings.js）：坐的位置
-      case "fountain": { const r = 0.8 * (o.k || 1) - 0.06; sp.push({ x: 0, z: r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: 0, use: "fountain" }, { x: 0, z: -r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: Math.PI, use: "fountain" }); break; }
+      case "fountain": { const r = 0.8 * (o.k || 1) * (o.wk || 1) - 0.06; sp.push({ x: 0, z: r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: 0, use: "fountain" }, { x: 0, z: -r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: Math.PI, use: "fountain" }); break; }
       case "swing": for (const x of [-0.45, 0.45]) sp.push({ x, z: 0, pose: "sit", tag: "relax", y: 0.5, face: 0, use: "swing" }); break;
       case "picnic": for (const x of [-0.42, 0.42]) sp.push({ x, z: 0.1, pose: "sit", tag: "eat", y: 0.22, face: 0, use: "picnic" }); break;
       case "dock": { const l = o.l || 1.6; for (const x of [-0.2, 0.2]) sp.push({ x, z: -l / 2 + 0.25, pose: "sit", tag: "relax", y: 0.32, face: Math.PI, use: "fish" }); break; }
@@ -3190,8 +3192,9 @@
     const out = [], dummy = new T.Group();
     for (const [type, u, v, o0] of vr.spec) {
       const o = o0 || {}, [x, z] = place(u, v), a = (o.rot || 0) * Math.PI / 180;
+      const fk = o.fk || 1;   // 室內家具放大時，座位也跟著往外
       for (const sp of furn(type, o, dummy)) {
-        const wx = x + sp.x * Math.cos(a) + sp.z * Math.sin(a), wz = z - sp.x * Math.sin(a) + sp.z * Math.cos(a);
+        const sx = sp.x * fk, sz = sp.z * fk, wx = x + sx * Math.cos(a) + sz * Math.sin(a), wz = z - sx * Math.sin(a) + sz * Math.cos(a);
         const top = (sp.pose === "sit" || sp.pose === "lie") ? vr.topAt(wx, wz, sp.pose === "lie" ? 0.8 : 0.75) : 0;
         out.push({ x: wx, z: wz, pose: sp.pose, tag: sp.tag, y: top > 0.15 ? top : sp.y, owner: sp.owner, yaw: a + faceOf(sp), use: sp.use, anim: sp.anim });
       }
@@ -3249,7 +3252,8 @@
     th.seed = th.seed || [...(id + fi)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 100003, 7);   // 窗戶造型、配色用
     th.noNudge = !!ov;   // 玩家自己擺過的房間不要幫他挪
     th.pendant = !th.dark;   // 天花板主燈（樣式照風格）；陰暗的房間不開主燈，只靠小燈
-    const ceil = th.ceil || 2.6, area = W * D;
+    th.ceil = Math.max(3.2, (th.ceil || 2.6) + 0.6);   // 挑高：居民放大 1.3 倍（約 2.1 公尺），吊燈不能比頭低
+    const ceil = th.ceil, area = W * D;
     th.pends = th.pends || (area < 44 ? [[th.lampX != null ? th.lampX : 0, th.lampZ != null ? th.lampZ : -0.1]]
       : area < 75 ? [[-W / 4, -0.1], [W / 4, -0.1]]
       : [[-W / 4, -D / 4], [W / 4, -D / 4], [-W / 4, D / 4], [W / 4, D / 4]]);
@@ -3261,7 +3265,7 @@
     });
     const place = (u, v) => [-W / 2 + 0.35 + u * (W - 0.7), -D / 2 + 0.1 + v * (D - 0.5)];
     const vr = N.voxRoom.build(T, W, D, spec, th, place, colOf);
-    RM.clash = vr.clash;
+    RM.clash = vr.clash; RM.placed = vr.spec.map(s => s[0]);
     RM.spec = vr.spec;                     // 自動擺放的家具已經有了位置
     RM.ceilLights.forEach(L => L.color.set(th.lampC || 0xFFD6A0));
     for (const k of ["solid", "glow", "win"]) if (vr.meshes[k]) g.add(vr.meshes[k]);
@@ -3438,7 +3442,7 @@
     const st = emojiSprite("💬", 0.26); st.position.set(-0.26, 0.8, 0); st.visible = false; g.add(st);
     const ring = new T.Mesh(new T.TorusGeometry(0.28, 0.035, 6, 24), new T.MeshBasicMaterial({ color: 0xD8A75A })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; ring.visible = false; g.add(ring);
     RM.scene.add(g);
-    const ch = chibiFor(c.id, 1.0, g);   // 房間 1 單位 = 1 公尺，人 1.6 公尺
+    const ch = chibiFor(c.id, 1.3, g);   // 房間 1 單位 = 1 公尺；居民放大 1.3 倍（家具 ×1.15），在房間裡比較顯眼
     if (ch) { body.visible = false; head.visible = false; }
     return { id: c.id, g, body, head, name, zz, st, ring, sh, ch, yaw: Math.PI / 4, pos: null, dest: null, pose: "stand", destPose: "stand", destY: 0, phase: Math.random() * 6 };
   }

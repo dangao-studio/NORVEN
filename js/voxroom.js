@@ -129,9 +129,12 @@
       case "gamechair":
         B(0.5, 0.1, 0.5, 0x22262E, 0, 0.3, 0); B(0.1, 0.3, 0.1, 0x555A66, 0, 0, 0); B(0.5, 0.1, 0.1, 0x555A66, 0, 0, 0); B(0.1, 0.1, 0.5, 0x555A66, 0, 0, 0);
         B(0.5, 0.8, 0.1, 0x22262E, 0, 0.4, -0.22, 0, (i, j) => (i === 0 || i === 4 || j === 7) ? 0x8EEA3A : 0x22262E); break;
-      case "bench2":
-        B(1.3, 0.1, 0.4, c, 0, 0.4, 0, 0, (i, j, k) => k % 2 ? c : mix(c, 0x000000, 0.12));
-        B(0.1, 0.4, 0.4, 0x3B3F4A, -0.55, 0, 0); B(0.1, 0.4, 0.4, 0x3B3F4A, 0.55, 0, 0); break;
+      case "bench2": {   // len：長椅長度（公尺，預設 1.3），超過 1.6 公尺中間多一組椅腳
+        const L = o.len || 1.3;
+        B(L, 0.1, 0.4, c, 0, 0.4, 0, 0, (i, j, k) => k % 2 ? c : mix(c, 0x000000, 0.12));
+        B(0.1, 0.4, 0.4, 0x3B3F4A, -(L / 2 - 0.1), 0, 0); B(0.1, 0.4, 0.4, 0x3B3F4A, L / 2 - 0.1, 0, 0);
+        if (L > 1.6) B(0.1, 0.4, 0.4, 0x3B3F4A, 0, 0, 0);
+        break; }
       case "table": {
         const Bt = lift(B, 0.5, 0.15);
         const n = o.seats == null ? 2 : o.seats, w = n > 2 ? 1.2 : 0.8;
@@ -239,8 +242,8 @@
         if (o.anvil) { B(0.3, 0.2, 0.2, 0x4A4A52, 0.3, 0.8, -0.1); B(0.1, 0.1, 0.1, 0xFF8A3A, 0.3, 1.0, -0.1, F_GLOW); }
         break;
       case "toolwall":
-        B(1.3, 0.9, 0.1, 0xB59570, 0, 1.0, 0.05, 0, (i, j) => (i + j) % 2 ? 0xB59570 : 0xA8885F);
-        for (let i = 0; i < 6; i++) B(0.1, 0.2 + (i % 3) * 0.1, 0.1, [0x9A9A9A, 0xC0603F, 0x2FA85C][i % 3], -0.5 + i * 0.2, 1.2, 0.12); break;
+        B(1.3, 0.9, 0.1, 0xB59570, 0, 1.3, 0.05, 0, (i, j) => (i + j) % 2 ? 0xB59570 : 0xA8885F);   // 掛在工作台上方（台面上的東西最高到 1.2 公尺）
+        for (let i = 0; i < 6; i++) B(0.1, 0.2 + (i % 3) * 0.1, 0.1, [0x9A9A9A, 0xC0603F, 0x2FA85C][i % 3], -0.5 + i * 0.2, 1.5, 0.12); break;
       case "rug": {
         const w = o.w || 1.6, d = o.d || 1.2, c2 = o.c2 || 0xD8A75A;
         B.paint(w, d, c, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? c2 : ((i + k) % 4 === 0 ? mix(c, 0xFFFFFF, 0.15) : c)); break; }
@@ -532,8 +535,8 @@
         break; }
       case "bush": for (let i = 0; i < 8; i++) B(0.2, 0.2, 0.2, pick([0x5E9A4E, 0x4E8A44, 0x7AB05E], i), (i % 4) * 0.15 - 0.2, Math.floor(i / 4) * 0.15, (i % 2) * 0.15 - 0.05); break;
       case "flowers": for (let i = 0; i < 10; i++) { const x = (i % 5) * 0.15 - 0.3, z = Math.floor(i / 5) * 0.2 - 0.1; B(0.1, 0.2, 0.1, 0x4E8A44, x, 0, z); B(0.1, 0.1, 0.1, pick([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8], i), x, 0.2, z); } break;
-      case "fountain":
-        B(1.6, 0.3, 1.6, 0xB8B0A0, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1) ? (j === 2 ? 0x5AA8C8 : null) : 0xB8B0A0);
+      case "fountain":   // wk：池子放寬幾倍（池邊高度、中間的柱子不變）
+        B(1.6 * (o.wk || 1), 0.3, 1.6 * (o.wk || 1), 0xB8B0A0, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1) ? (j === 2 ? 0x5AA8C8 : null) : 0xB8B0A0);
         B(0.3, 0.8, 0.3, 0xC8C0B0, 0, 0.3, 0); B(0.6, 0.1, 0.6, 0xC8C0B0, 0, 1.0, 0); B(0.2, 0.3, 0.2, 0x8AD8F0, 0, 1.1, 0, F_GLOW); break;
       case "water": B.paint(o.w || 2, o.d || 1.5, 0x3E7A9A, 0, 0, (i, j, k) => hashI(i, k, 3) < 0.12 ? 0x5AA8C8 : 0x3E7A9A, F_WATER); break;
       case "path": B.paint(o.w || 1, o.d || 3, o.c || 0xB8A888, 0, 0, (i, j, k) => (i + (k % 2)) % 3 === 0 ? mix(o.c || 0xB8A888, 0x000000, 0.12) : (o.c || 0xB8A888)); break;
@@ -916,7 +919,23 @@
 
   /* ── 對外：建一個房間 ──
    * spec：[type, u, v, o]；place(u, v) 換算成公尺；colOf 處理 "owner:名字" 這種顏色 */
+  /* 室內家具整體放大 1.15 倍（配合房間裡放大 1.3 倍的居民）；戶外地點、地板類的東西不變 */
+  const ROOM_FK = 1.15, FLAT = /^(rug|path|water|platform|rails|clocktower|dock|ritual|stairs)$/;
+  // 靠牆收納、掛牆的東西不用跟著放大（居民不會坐、不會用到它的高度，放大只會吃掉牆面，房間就擺不下）
+  const WALLK = /^(shelf|sideboard|curio|wallshelf|frames|sconce|mirror|poster|board|clock|map|toolwall|lockers|filing|filingcab|clothes|scrolls|herbs|dryplant|medkit|banners|starwall|labelwall|hangplant|lifebuoy|net|rods|pans|gears|butterflies)$/;
+  let curFK = 1;
+  const fkOf = type => curFK !== 1 && !FLAT.test(type) && !WALLK.test(type) ? curFK : 1;
+  // 放大後擺不下的家具：退回原本的大小再試一次，不要因為放大就少了東西
+  function withFK(fn, tag) {
+    let ok = fn();
+    if (!ok && curFK !== 1) { const s = curFK; curFK = 1; try { ok = fn(); } finally { curFK = s; } }
+    if (!ok && N.DROPLOG && tag) N.DROPLOG.push(tag);
+  }
   function build(T, W, D, spec, theme, place, colOf, opt2) {
+    curFK = theme.outdoor ? 1 : ROOM_FK;
+    try { return build0(T, W, D, spec, theme, place, colOf, opt2); } finally { curFK = 1; }
+  }
+  function build0(T, W, D, spec, theme, place, colOf, opt2) {
     const G = new Grid(), lights = [];
     const wallItems = [];   // 每件家具的方塊：貼牆的東西（掛畫、層架、高櫃…）跟著那面牆一起變透明
     shell(G, W, D, theme);
@@ -946,6 +965,8 @@
     const placed = [];            // 已擺好的家具：[type, o, x, z]，給成套的小東西參考
     const putItem = (i, type, o, x, z) => {
       if (theme.outdoor && o.k == null && OUTK[type]) o = Object.assign({}, o, { k: OUTK[type] });
+      if (fkOf(type) !== 1) o = Object.assign({}, o, { fk: fkOf(type) });   // 座位位置跟著家具放大（town3d spotsOf 用）
+      if (!theme.outdoor && WALLHANG.test(type)) [x, z] = flushWall(ctx, type, o, x, z);
       const Gt = new Grid();
       draw(Gt, type, o, x, z, lights, colOf);
       if (theme.outdoor && PROP[type]) prop(Gt, PROP[type]);
@@ -955,6 +976,19 @@
       for (const v of Gt.m.values()) G.set(v.x, v.y, v.z, v.c, v.f);
       if (!theme.outdoor) wallItems.push({ type, vox: [...Gt.m.values()].map(v => [v.x, v.y, v.z]) });
       addFurn(ctx, cols);
+      if (N.WALLGAP && !theme.outdoor && WALLHANG.test(type) && !/^(lights|lanterns|bunting|stars|chimes|hangplant)$/.test(type)) {
+        // 除錯：掛牆的東西離最近的牆幾格（0 = 貼著）
+        const ix0 = Math.round(-W / 2 / V), iz0 = Math.round(-D / 2 / V), ix1 = ix0 + Math.round(W / V) - 1, iz1 = iz0 + Math.round(D / V) - 1;
+        let gap = 99, y0 = 99, y1 = -1;
+        for (const [cx, cz, a, b] of cols) {
+          y0 = Math.min(y0, a); y1 = Math.max(y1, b);
+          for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) for (let st = 1; st <= 12; st++) {
+            const nx = cx + dx * st, nz = cz + dz * st;
+            if (ctx.shellCols.has(CK(nx, nz)) || nx < ix0 || nx > ix1 || nz < iz0 || nz > iz1) { gap = Math.min(gap, st - 1); break; }
+          }
+        }
+        N.WALLGAP.push([type, gap, Math.round(x * 100) / 100, Math.round(z * 100) / 100, o.rot || 0, y0, y1]);
+      }
       const [u, v] = toUV(x, z);
       res[i].push([type, u, v, o]);
       placed.push([type, o, x, z, i]);
@@ -965,15 +999,19 @@
     spec.forEach((it, i) => {
       let [type, u, v, o0] = it; const o = o0 || {};
       if (u == null) return;
-      let [x, z] = place(u, v);
-      if (theme.cut && !theme.outdoor && x > W / 2 - theme.cut[0] - 0.2 && z < -D / 2 + theme.cut[1]) z = -D / 2 + theme.cut[1] + 0.12;
-      if (auto && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
-        const p = nudge(ctx, type, o, x, z);
-        if (p) { x = p[0]; z = p[1]; }
-        else if (!/^(bed|hammock|stairs)$/.test(type)) return;   // 附近都沒位置：寧可不放也不要卡在一起
-      }
-      if (auto && !theme.outdoor) [x, z] = snapWall(ctx, type, o, x, z);
-      putItem(i, type, o, x, z);
+      const last = () => curFK === 1 || FLAT.test(type);
+      withFK(() => {
+        let [x, z] = place(u, v);
+        if (theme.cut && !theme.outdoor && x > W / 2 - theme.cut[0] - 0.2 && z < -D / 2 + theme.cut[1]) z = -D / 2 + theme.cut[1] + 0.12;
+        if (auto && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
+          const p = nudge(ctx, type, o, x, z);
+          if (p) { x = p[0]; z = p[1]; }
+          else if (!/^(bed|hammock|stairs)$/.test(type) || !last()) return false;   // 附近都沒位置：寧可不放也不要卡在一起
+        }
+        if (auto && !theme.outdoor) [x, z] = snapWall(ctx, type, o, x, z);
+        putItem(i, type, o, x, z);
+        return true;
+      }, "pos:" + type);
     });
     ctx.winOn = true;   // 之後自動擺的東西不要擋到窗戶
     // 2. 原本家具旁邊配的小東西（床頭櫃、書桌上方的層架、沙發前的茶几…）
@@ -982,11 +1020,14 @@
     spec.forEach((it, i) => {
       let [type, u, , o0] = it; const o = o0 || {};
       if (u != null) return;
-      const pos = autoPlace(ctx, type, o, i);
-      if (!pos) return;
-      o.rot = pos.rot;
-      putItem(i, type, o, pos.x, pos.z);
-      if (!theme.outdoor) companions(ctx, placed[placed.length - 1], putItem, theme);
+      withFK(() => {
+        const pos = autoPlace(ctx, type, o, i);
+        if (!pos) return false;
+        o.rot = pos.rot;
+        putItem(i, type, o, pos.x, pos.z);
+        return true;
+      }, (o.gen ? "gen:" : "auto:") + type);
+      if (!theme.outdoor && placed.length && placed[placed.length - 1][4] === i) companions(ctx, placed[placed.length - 1], putItem, theme);
     });
     const out = [].concat(...res);
     const occ = occupancy(G, W, D);
@@ -1006,7 +1047,10 @@
       B.light = (lx, ly, lz, col, pw) => B0.light(lx, ly + dy, lz, col, pw);
       B.paint = B0.paint;
     }
-    if (o.k && o.k !== 1) {   // 整件放大縮小（戶外的樹、路燈、噴水池照真實大小）
+    const fk = fkOf(type);
+    if (fk !== 1 && !o.fk) o = Object.assign({}, o, { k: (o.k || 1) * fk });
+    else if (o.fk) o = Object.assign({}, o, { k: (o.k || 1) * o.fk });
+    if (o.k && o.k !== 1) {   // 整件放大縮小（戶外的樹、路燈、噴水池照真實大小；室內家具 ×1.15）（戶外的樹、路燈、噴水池照真實大小）
       const B1 = B, k = o.k;
       B = (w, h, d, c, bx, y, bz, f, pat) => B1(w * k, h * k, d * k, c, (bx || 0) * k, (y || 0) * k, (bz || 0) * k, f, pat);
       B.light = (lx, ly, lz, col, pw) => B1.light(lx * k, ly * k, lz * k, col, pw);
@@ -1040,7 +1084,7 @@
   const OUTK = { tree: 2.6, streetlamp: 1.6, fountain: 2, stonelamp: 1.3, well: 1.4, bush: 1.5, flowers: 1.3, newsstand: 1.25, stall: 1.4, rocks: 1.4, plant: 1.4 };
   const rotXZ = (rot, x, z) => { const q = Math.round((((rot || 0) % 360 + 360) % 360) / 90) % 4; return q === 0 ? [x, z] : q === 1 ? [z, -x] : q === 2 ? [-x, -z] : [-z, x]; };
   // 背面朝牆的家具：離牆不到 1 公尺就往後推到貼牆
-  const WALLY = /^(bed|desk|magicdesk|computer|shelf|vanity|sideboard|curio|clothes|fireplace|stove|oven|fridge|breadrack|filing|lockers|vending|herbs|scrolls|radios|display|altar|dimbox|piano|servers|record|typewriter|arcade|kettle|claw)$/;
+  const WALLY = /^(bed|bench|desk|magicdesk|computer|shelf|vanity|sideboard|curio|clothes|fireplace|stove|oven|fridge|breadrack|filing|lockers|vending|herbs|scrolls|radios|display|altar|dimbox|piano|servers|record|typewriter|arcade|kettle|claw)$/;
   function snapWall(ctx, type, o, x, z) {
     if (!WALLY.test(type)) return [x, z];
     const q = Math.round((((o.rot || 0) % 360 + 360) % 360) / 90) % 4;
@@ -1144,8 +1188,9 @@
         putItem(idx, "rug", co, ax + wx, az + wz);
         continue;
       }
+      withFK(() => {
       const cf = footAt0(ctx, ct, Object.assign({}, co, { rot: crot, dy: 0 }), 0, 0);
-      if (!cf.base.length) continue;
+      if (!cf.base.length) return true;
       const [c0, c1, d0, d1] = cf.box;
       let cmin = 99, cmax = 0; for (const c of cf.base) { cmin = Math.min(cmin, c[2]); cmax = Math.max(cmax, c[3]); }
       const tries = [];
@@ -1159,15 +1204,17 @@
         // 抬到家具頂端再上面 0.25 公尺（太矮的裝飾往上，太高的往下）
         const want = (top + 1) * V + 0.1 - cmin * V;
         co.dy = Math.round(Math.max(-0.5, want) * 10) / 10;
-        if ((cmax + 1) * V + co.dy > ceil) continue;
+        if ((cmax + 1) * V + co.dy > ceil) return false;
         if (Math.abs(co.dy) < 0.05) delete co.dy;
       }
       for (const [lx, lz] of tries) {
         const [wx, wz] = rotXZ(rot, lx * V, lz * V), x = ax + wx, z = az + wz;
         // 牆上的裝飾彼此至少隔 1.2 公尺，不要一面牆掛滿
         if (DECOR.test(ct) && ctx.decor.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < 1.2)) continue;
-        if (footFree(ctx, exactFoot(ct, co, x, z, ctx.colOf), kindOf(ct), 0)) { putItem(idx, ct, co, x, z); break; }
+        if (footFree(ctx, exactFoot(ct, co, x, z, ctx.colOf), kindOf(ct), 0)) { putItem(idx, ct, co, x, z); return true; }
       }
+      return false;
+      }, "comp:" + type + ">" + ct);
     }
   }
   /* ── 家具碰撞：用真正蓋出來的方塊算佔地（每一根柱子的高度範圍），不再用估計的尺寸 ── */
@@ -1232,6 +1279,27 @@
       if (a) for (const [a0, a1] of a) if (a0 <= y1 + 1 && a1 >= y0 - 1) return false;
     }
     return true;
+  }
+  /* 掛牆的東西（海報、相框、公布欄、時鐘…）往背後的牆推到貼齊；站在地上的（落地鏡、立牌）、
+   * 吊在天花板的（燈串）、背後 0.8 公尺內沒有牆的不動。右牆是之後才補的，用房間邊界算 */
+  const CEILHANG = /^(lights|lanterns|bunting|stars|chimes|hangplant|banners|butterflies)$/;
+  function flushWall(ctx, type, o, x, z) {
+    if (CEILHANG.test(type)) return [x, z];
+    const cols = exactFoot(type, o, x, z, ctx.colOf);
+    if (!cols.length || cols.some(c => c[2] <= 2)) return [x, z];
+    const [bx, bz] = rotXZ(o.rot, 0, -1), dx = Math.round(bx), dz = Math.round(bz);
+    const ix0 = Math.round(-ctx.W / 2 / V), iz0 = Math.round(-ctx.D / 2 / V), ix1 = ix0 + Math.round(ctx.W / V) - 1, iz1 = iz0 + Math.round(ctx.D / V) - 1;
+    let gap = 99;
+    for (const [cx, cz] of cols) for (let st = 1; st <= 9; st++) {
+      const nx = cx + dx * st, nz = cz + dz * st;
+      if (ctx.shellCols.has(ctx.CK(nx, nz)) || nx < ix0 || nx > ix1 || nz < iz0 || nz > iz1) { gap = Math.min(gap, st - 1); break; }
+    }
+    if (gap === 0 || gap > 8) return [x, z];
+    for (let k = gap; k > 0; k--) {
+      const nx = Math.round((x + dx * k * V) * 1000) / 1000, nz = Math.round((z + dz * k * V) * 1000) / 1000;
+      if (footFree(ctx, exactFoot(type, o, nx, nz, ctx.colOf), 2, 0)) return [nx, nz];
+    }
+    return [x, z];
   }
   // 指定位置被佔了：往外一圈一圈找，最遠 1.4 公尺
   function nudge(ctx, type, o, x, z) {
