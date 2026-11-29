@@ -129,9 +129,12 @@
       case "gamechair":
         B(0.5, 0.1, 0.5, 0x22262E, 0, 0.3, 0); B(0.1, 0.3, 0.1, 0x555A66, 0, 0, 0); B(0.5, 0.1, 0.1, 0x555A66, 0, 0, 0); B(0.1, 0.1, 0.5, 0x555A66, 0, 0, 0);
         B(0.5, 0.8, 0.1, 0x22262E, 0, 0.4, -0.22, 0, (i, j) => (i === 0 || i === 4 || j === 7) ? 0x8EEA3A : 0x22262E); break;
-      case "bench2":
-        B(1.3, 0.1, 0.4, c, 0, 0.4, 0, 0, (i, j, k) => k % 2 ? c : mix(c, 0x000000, 0.12));
-        B(0.1, 0.4, 0.4, 0x3B3F4A, -0.55, 0, 0); B(0.1, 0.4, 0.4, 0x3B3F4A, 0.55, 0, 0); break;
+      case "bench2": {   // len：長椅長度（公尺，預設 1.3），超過 2 公尺中間多一組椅腳
+        const L = o.len || 1.3;
+        B(L, 0.1, 0.4, c, 0, 0.4, 0, 0, (i, j, k) => k % 2 ? c : mix(c, 0x000000, 0.12));
+        B(0.1, 0.4, 0.4, 0x3B3F4A, -(L / 2 - 0.1), 0, 0); B(0.1, 0.4, 0.4, 0x3B3F4A, L / 2 - 0.1, 0, 0);
+        if (L > 2) B(0.1, 0.4, 0.4, 0x3B3F4A, 0, 0, 0);
+        break; }
       case "table": {
         const Bt = lift(B, 0.5, 0.15);
         const n = o.seats == null ? 2 : o.seats, w = n > 2 ? 1.2 : 0.8;
@@ -946,6 +949,10 @@
     const placed = [];            // 已擺好的家具：[type, o, x, z]，給成套的小東西參考
     const putItem = (i, type, o, x, z) => {
       if (theme.outdoor && o.k == null && OUTK[type]) o = Object.assign({}, o, { k: OUTK[type] });
+      const PZ = theme.outdoor && N.SC && N.SC.plaza;
+      if (PZ && type === "bench2" && PZ.b && !o.len) o = Object.assign({}, o, { len: PZ.b });
+      if (PZ && type === "fountain" && PZ.f !== 1) o = Object.assign({}, o, { k: (o.k || 1) * PZ.f });
+      if (PZ && type === "clocktower" && o.big && PZ.t !== 1) o = Object.assign({}, o, { k: (o.k || 1) * PZ.t });
       const Gt = new Grid();
       draw(Gt, type, o, x, z, lights, colOf);
       if (theme.outdoor && PROP[type]) prop(Gt, PROP[type]);

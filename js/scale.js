@@ -19,5 +19,8 @@
   // 家具整體大小：localStorage "novum-furn"（例如 1.2），地板類（地毯、小路、水面、平台、鐘塔）不跟著變
   let f = 1; try { f = parseFloat(localStorage.getItem("novum-furn")) || 1; } catch (e) { }
   N.SC.furn = Math.max(0.6, Math.min(1.6, f));
+  // 廣場、公園（戶外地點）裡的長椅長度（公尺）、噴水池、鐘塔放大幾倍：localStorage "novum-plaza" = "b=2,f=1.5,t=1.3"
+  N.SC.plaza = { b: 0, f: 1, t: 1 };
+  try { (localStorage.getItem("novum-plaza") || "").split(",").forEach(kv => { const [a, v] = kv.split("="); if (a in N.SC.plaza && parseFloat(v)) N.SC.plaza[a] = parseFloat(v); }); } catch (e) { }
   N.SC.noFurnK = /^(rug|path|water|platform|rails|clocktower|dock|ritual|stairs)$/;
 })();

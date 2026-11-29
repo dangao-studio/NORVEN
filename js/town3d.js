@@ -642,8 +642,10 @@
         const m = add(g, new T.SphereGeometry(0.42, 12, 8), mat(c), 0, 0.2, 0, false); m.scale.y = 0.55;
         sp.push({ x: 0, z: 0.05, pose: "sit", tag: "relax", y: 0.28 }); break; }
       case "bench2":
-        fb(g, 1.3, 0.07, 0.4, c, 0, 0.4, 0); fb(g, 0.08, 0.4, 0.35, c, -0.55, 0, 0); fb(g, 0.08, 0.4, 0.35, c, 0.55, 0, 0);
-        sp.push({ x: -0.32, z: 0.02, pose: "sit", tag: "relax", y: 0.44 }, { x: 0.32, z: 0.02, pose: "sit", tag: "relax", y: 0.44 }); break;
+      { const L = o.len || 1.3, n = Math.max(2, Math.floor(L / 0.6));   // 長一點的長椅坐得下更多人
+        fb(g, L, 0.07, 0.4, c, 0, 0.4, 0); fb(g, 0.08, 0.4, 0.35, c, -(L / 2 - 0.1), 0, 0); fb(g, 0.08, 0.4, 0.35, c, L / 2 - 0.1, 0, 0);
+        for (let i = 0; i < n; i++) sp.push({ x: (i - (n - 1) / 2) * Math.min(0.64, (L - 0.3) / (n - 1)), z: 0.02, pose: "sit", tag: "relax", y: 0.44 });
+        break; }
       case "table": {
         const n = o.seats == null ? 2 : o.seats, w = n > 2 ? 1.15 : 0.8;
         fb(g, w, 0.06, 0.7, c, 0, 0.55, 0);
