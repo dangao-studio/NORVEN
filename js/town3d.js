@@ -3242,6 +3242,14 @@
   }
   // 吊燈類的房間再挑高 1.2 公尺（至少 4.4），燈身頂端停在 4.0 公尺，比天花板低一點點（v3.28.5）
   const CEIL_HANG = { add: 1.2, min: 4.4, lampTop: 4.0 };
+  function roomKindOf(id) {
+    const l = E_loc(id) || {};
+    if (l.kind === "home" || /家|公寓|住處|租屋|宿舍|閣樓|塔屋/.test(id)) return "home";
+    if (/學|高中|中學|學區/.test(id)) return "school";
+    if (/圖書館|資料館|展館|展示/.test(id)) return "hall";
+    if (/工作坊|維修|改裝|材料|機械/.test(id)) return "work";
+    return "shop";
+  }
   function buildRoom(id) {
     const g = RM.group;
     while (g.children.length) g.remove(g.children[0]);
@@ -3262,6 +3270,9 @@
       th.ceil = Math.max(CV.min, th.ceil + CV.add);
       th.lampDrop = Math.max(0, th.ceil - CV.lampTop);   // 燈往下垂一點，吊桿接到天花板
     }
+    // 挑高的房間：腰線、冠頂線板、上半面牆一件東西、牆面中段的掛畫（voxroom upperDeco／midArt，"D" 混搭）
+    if (th.upper == null) th.upper = "D";
+    th.roomKind = roomKindOf(id);   // 牆上擺什麼跟著房間用途：住家、學校、館藏、店、工坊
     const ceil = th.ceil, area = W * D;
     th.pends = th.pends || (area < 44 ? [[th.lampX != null ? th.lampX : 0, th.lampZ != null ? th.lampZ : -0.1]]
       : area < 75 ? [[-W / 4, -0.1], [W / 4, -0.1]]

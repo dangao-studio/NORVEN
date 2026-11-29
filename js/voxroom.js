@@ -680,6 +680,282 @@
     if (th.lampC) th._lampC = th.lampC;
     // 窗戶：每間房一種造型，大中小混著開在左牆和後牆
     if (th.window !== false) windows(G, th, x0, z0, nx, nz, cw, cd);
+    upperDeco(G, th, W, D, "LB");
+  }
+
+  /* ── 挑高房間的上半面牆（th.upper：A 線板／B 線板＋高窗／C 線板＋高層板）──
+   * 天花板 3.6 公尺以上才做。2.9 公尺一道腰線、上面一圈色帶（每段有框）、天花板下面一圈階梯狀的冠頂線板。
+   * sides："LB"（shell 用）或 "RF"（outerWalls 用）。突出牆面的方塊在 UPPER_Y 以上，算那面牆（跟著變透明） */
+  const UPPER_Y = 29;
+  const upperOn = th => !th.outdoor && !!th.upper && (th.ceil ? Math.round(th.ceil / V) : 26) >= 36;
+  function upperDeco(G, th, W, D, sides) {
+    if (!upperOn(th)) return;
+    const nx = Math.round(W / V), nz = Math.round(D / V), x0 = -Math.round(W / 2 / V), z0 = -Math.round(D / 2 / V), x1 = x0 + nx, z1 = z0 + nz;
+    const H = Math.round(th.ceil / V), RY = UPPER_Y, ver = th.upper;
+    const cw = th.cut ? Math.round(th.cut[0] / V) : 0, cd = th.cut ? Math.round(th.cut[1] / V) : 0;
+    const wall = th.wall, trim = th.trim || 0x5A3B26, cap = th.cap || mix(wall, 0xFFFFFF, 0.25), wc3 = th.wall3 || mix(wall, 0xFFFFFF, 0.3);
+    const band = mix(wall, wc3, 0.45), bandLine = mix(band, trim, 0.35), crown = mix(cap, trim, 0.25), crownD = mix(crown, 0x000000, 0.12);
+    // 每面牆：沿牆的 u、往房間裡的深度 d（0＝貼著牆的第一格），face(u, y) 是牆面那一格
+    const walls = [];
+    if (sides.includes("L")) walls.push({ s: "L", n: nz, at: (u, y, d) => [x0 + d, y, z0 + u], face: (u, y) => [x0 - 1, y, z0 + u] });
+    if (sides.includes("B")) {
+      walls.push({ s: "B", n: nx - cw, at: (u, y, d) => [x0 + u, y, z0 + d], face: (u, y) => [x0 + u, y, z0 - 1] });
+      if (cw) walls.push({ s: "B", n: cw, cut: 1, at: (u, y, d) => [x1 - cw + u, y, z0 + cd + d], face: (u, y) => [x1 - cw + u, y, z0 + cd - 1] });
+    }
+    if (sides.includes("R")) walls.push({ s: "R", n: nz - cd, at: (u, y, d) => [x1 - 1 - d, y, z0 + cd + u], face: (u, y) => [x1, y, z0 + cd + u] });
+    if (sides.includes("F")) walls.push({ s: "F", n: nx, at: (u, y, d) => [x0 + u, y, z1 - 1 - d], face: (u, y) => [x0 + u, y, z1] });
+    const put = (w, u, y, d, c, f) => { const [x, yy, z] = w.at(u, y, d); if (!G.has(x, yy, z)) G.set(x, yy, z, c, f || 0); };
+    put.G = G;
+    const isWin = (w, u, y) => { const v = G.get(...w.face(u, y)); return !v || (v.f & F_WIN) || v.c === (th.frame || 0xF4EEE2); };
+    let wi = 0;
+    for (const w of walls) {
+      const seg = Math.max(10, Math.round(w.n / Math.max(1, Math.round(w.n / 14))));
+      // 色帶：腰線到冠頂之間的牆面換色，每段一個框
+      for (let u = 0; u < w.n; u++) for (let y = RY + 1; y < H - 2; y++) {
+        const v = G.get(...w.face(u, y)); if (!v || (v.f & F_WIN)) continue;
+        const k = u % seg, edge = (k === 2 || k === seg - 2) && y >= RY + 3 && y <= H - 5 || (y === RY + 3 || y === H - 5) && k >= 2 && k <= seg - 2;
+        v.c = edge && ver !== "D" ? bandLine : band;
+      }
+      for (let u = 0; u < w.n; u++) {
+        if (!isWin(w, u, RY)) put(w, u, RY, 0, trim);          // 腰線
+        put(w, u, H - 1, 0, crown); put(w, u, H - 1, 1, crownD); put(w, u, H - 2, 0, crownD);   // 冠頂線板
+      }
+      if (ver === "D") { upperMix(w, put, H, RY, th, wi++); continue; }
+      if (w.s !== "L" && w.s !== "B" || w.cut) continue;
+      if (ver === "B") {
+        // 高窗：色帶裡一排小方窗（晚上會亮），避開下面的大窗
+        const ww = 4, hh = Math.min(5, H - RY - 6), y0 = RY + 2 + Math.max(0, Math.floor((H - 3 - RY - 2 - hh) / 2));
+        if (hh < 3) continue;
+        for (let u0 = Math.floor(seg / 2) - 2; u0 + ww < w.n - 1; u0 += seg) {
+          for (let i = -1; i <= ww; i++) for (let j = -1; j <= hh; j++) {
+            const [fx, fy, fz] = w.face(u0 + i, y0 + j), v = G.get(fx, fy, fz); if (!v) continue;
+            const fr = i === -1 || i === ww || j === -1 || j === hh || i === (ww >> 1) && ww > 3;
+            G.set(fx, fy, fz, fr ? (th.frame || 0xF4EEE2) : 0xFFE6A8, fr ? 0 : F_WIN);
+          }
+          for (let i = -1; i <= ww; i++) put(w, u0 + i, y0 - 2, 0, th.frame || 0xF4EEE2);   // 窗台
+        }
+      }
+      if (ver === "C") {
+        // 高層板：腰線上一整條木層板，上面擺書、罐子、盆栽、盒子
+        const wood = th.wain || 0x82593A, wd = mix(wood, 0x000000, 0.15);
+        const lo = cw && w.s === "B" ? 0 : 0;
+        for (let u = lo; u < w.n; u++) { put(w, u, RY + 1, 0, wood); put(w, u, RY + 1, 1, wood); put(w, u, RY + 1, 2, wd); if (u % 9 === 4) { put(w, u, RY, 1, wd); put(w, u, RY - 1, 0, wd); } }
+        const pal = [0x8A3A34, 0x3A5A7A, 0x5A7A4A, 0xC8A050, 0x6A4A7A, 0xD8C8A8, 0x2E2E36];
+        for (let u = 1; u < w.n - 1;) {
+          const h = hashI(u, w.s.charCodeAt(0), th.seed || 3), kind = h < 0.42 ? "book" : h < 0.6 ? "jar" : h < 0.74 ? "plant" : h < 0.86 ? "box" : "gap";
+          const y = RY + 2;
+          if (kind === "book") { const n = 3 + Math.floor(hashI(u, 7, 9) * 5); for (let i = 0; i < n && u < w.n - 1; i++, u++) { const c = pal[Math.floor(hashI(u, 3, 5) * pal.length)], bh = 3 + Math.floor(hashI(u, 5, 7) * 2); for (let y2 = y; y2 < y + bh; y2++) { put(w, u, y2, 0, c); put(w, u, y2, 1, c); } } u++; continue; }
+          if (kind === "jar") { const c = [0xA8C8C0, 0xC89A6A, 0xE8E0D0][Math.floor(h * 30) % 3]; for (let i = 0; i < 2; i++) { put(w, u + i, y, 1, c); put(w, u + i, y + 1, 1, c); put(w, u + i, y, 0, c); } put(w, u, y + 2, 1, mix(c, 0x000000, 0.3)); u += 4; continue; }
+          if (kind === "plant") { put(w, u, y, 1, 0xA85A3A); put(w, u + 1, y, 1, 0xA85A3A); for (const [a, b, c] of [[0, 1, 1], [1, 1, 1], [-1, 2, 1], [2, 2, 0], [0, 2, 2], [1, 3, 1], [-1, 1, 0], [2, 1, 1]]) put(w, u + a, y + b, c, a % 2 ? 0x4E7A3E : 0x62904A); for (let y2 = y - 1; y2 > y - 5; y2--) if (hashI(u, y2, 1) < 0.7) put(w, u + (y2 % 2), y2, 2, 0x4E7A3E); u += 5; continue; }
+          if (kind === "box") { const c = pal[Math.floor(h * 70) % pal.length]; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { put(w, u + i, y + j, 0, c); put(w, u + i, y + j, 1, c); } u += 5; continue; }
+          u += 3;
+        }
+      }
+    }
+  }
+
+  /* ── 挑高房間的牆面擺設（th.upper = "D"）──
+   * 一間房裡每種東西只出現一次：掛畫的配色、畫的內容、畫框、尺寸都不重複；上半面牆的時鐘、高窗、層板…也各一個。
+   * 整間房的清單用 seed 洗牌（th._deco），所以同一間房每次進來都一樣，不同房間不一樣 */
+  const ART_PAL = [
+    [0x8EC0E0, 0xF4E0B0, 0x6A9A58, 0x4E7A44, 0xF0C060],   // 晴天草地
+    [0xE8A878, 0xF6D8A8, 0x7A5A8A, 0x4A3A5A, 0xF8E8C0],   // 黃昏
+    [0x2E3A5A, 0x4A5A8A, 0xE8E0C8, 0x8AA0C0, 0xF4D070],   // 夜晚
+    [0xD8D0C0, 0xA8B8A0, 0x5A6A50, 0x3A4A3A, 0xC86A4A],   // 灰綠
+    [0x3A2A2A, 0x8A5A3A, 0xD8B080, 0x5A3A2A, 0xF0D8A0],   // 古典深褐
+    [0xE8D8E0, 0xB8A0C8, 0x6A8AA8, 0x485A78, 0xF0B8B0],   // 粉藍
+    [0xF4ECD8, 0xD86A4A, 0x3A6A8A, 0x2A3A4A, 0xE8B83A],   // 米白紅藍
+    [0x5A7A6A, 0xC8D8C0, 0x8A6A4A, 0x3A4A40, 0xE8D8A8],   // 森林
+    [0xF0E8D4, 0xB8B4AC, 0x7A7872, 0x3A3A3A, 0xC03A2A],   // 宣紙水墨（中日式）
+    [0xEEE4CC, 0xA8C0A0, 0x6A8A80, 0x3E4A48, 0xD8604A],   // 淡彩（中日式）
+    [0xD8B870, 0xE8D8A8, 0x5A7A5A, 0x2E3A30, 0xB84A3A],   // 金箔屏風（中日式）
+    [0x1A1E36, 0xFF5AA8, 0x5AE8FF, 0x4A2A6A, 0xFFD24A],   // 霓虹夜（賽博）
+    [0x14181C, 0x8AFF6A, 0x2AA8A0, 0x2A3440, 0xE8E8F0]    // 終端綠（賽博）
+  ];
+  // 每種風格能用的配色、畫的內容（中日式不畫油畫人像，賽博不畫靜物花瓶）
+  const ART_BY_STYLE = {
+    E: { pals: [0, 1, 2, 3, 4, 5, 6, 7], kinds: ["land", "portrait", "still", "sea", "moon"] },
+    C: { pals: [8, 9, 10, 3], kinds: ["land", "bamboo", "moon", "still"] },
+    J: { pals: [8, 9, 10, 5], kinds: ["land", "bamboo", "moon", "circles"] },
+    Y: { pals: [11, 12, 2, 6], kinds: ["blocks", "circles", "moon", "sea"] }
+  };
+  
+  // 顏色 ↔ HSL（0～1）
+  const toHSL = c => { const r = (c >> 16 & 255) / 255, g = (c >> 8 & 255) / 255, b = (c & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h / 6, s, l]; };
+  const fromHSL = (h, s, l) => { const k = n => (n + h * 12) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return (Math.round(f(0) * 255) << 16) | (Math.round(f(8) * 255) << 8) | Math.round(f(4) * 255); };
+  const hueD = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
+  /* 讓畫、掛毯、層板上的顏色跟壁紙搭：色相往壁紙（或它的對比色）靠一點、彩度跟著壁紙收、整體混一點牆色 */
+  function harmonize(pal, th) {
+    const [hw, sw] = toHSL(th.wall || 0xE8D3B4), trim = th.trim || 0x5A3B26;
+    return pal.map(c => {
+      let [h, s, l] = toHSL(c);
+      const tgt = hueD(h, hw) <= hueD(h, (hw + 0.5) % 1) ? hw : (hw + 0.5) % 1;   // 靠近壁紙色相，或對比色
+      let dh = tgt - h; if (dh > 0.5) dh -= 1; if (dh < -0.5) dh += 1;
+      h = (h + dh * 0.35 + 1) % 1;
+      s = Math.min(s, 0.25 + sw * 1.1) * 0.9;
+      let o = fromHSL(h, s, l);
+      o = mix(o, th.wall || 0xE8D3B4, 0.18);
+      if (l < 0.3) o = mix(o, trim, 0.3);
+      return o;
+    });
+  }
+  // 發光的東西（霓虹、螢幕）：選色相最接近壁紙或它對比色的那個
+  function neonFor(th, list) {
+    const [hw] = toHSL(th.wall || 0xE8D3B4), d = c => { const [h] = toHSL(c); return Math.min(hueD(h, hw), hueD(h, (hw + 0.5) % 1)); };
+    return list.slice().sort((a, b) => d(a) - d(b))[0];
+  }
+  function decoState(th) {
+    if (th._deco) return th._deco;
+    const sd = th.seed || 7, sh = (arr, k) => arr.map((v, i) => [hashI(sd, i, k), v]).sort((p, q) => p[0] - q[0]).map(q => q[1]);
+    const st = th.style || "E", wall = th.wall || 0xE8D3B4, [hw] = toHSL(wall);
+    const AS = ART_BY_STYLE[st] || ART_BY_STYLE.E;
+    // 配色：先挑跟壁紙色相相近（同色系）或對比的，再洗牌
+    const score = i => { const [h, s] = toHSL(ART_PAL[i][0]), d = Math.min(hueD(h, hw), hueD(h, (hw + 0.5) % 1)); return s < 0.12 ? 0.05 : d; };
+    const good = AS.pals.slice().sort((a, b) => score(a) - score(b)).slice(0, Math.max(3, AS.pals.length - 2));
+    const pals = sh(good, 1).map(i => harmonize(ART_PAL[i], th));
+    // 畫框：用房間本身的飾條、護牆板、壁紙深色，歐式多一個金框
+    const cand = [th.trim || 0x5A3B26, th.wain || 0x82593A, mix(wall, 0x000000, 0.5), th.frame || 0xF4EEE2, st === "E" ? 0xC89A4A : st === "Y" ? 0x3A3E46 : 0x2A2420, mix(th.trim || 0x5A3B26, wall, 0.4)];
+    const frames = [];
+    for (const c of cand) if (frames.every(f => Math.abs((f >> 16 & 255) - (c >> 16 & 255)) + Math.abs((f >> 8 & 255) - (c >> 8 & 255)) + Math.abs((f & 255) - (c & 255)) > 60)) frames.push(c);
+    return th._deco = { used: new Set(), pals, kinds: sh(AS.kinds, 2), frames: sh(frames, 3), sizes: sh([[9, 6], [12, 8], [7, 10], [15, 9], [8, 8], [6, 5], [10, 13]], 4), art: 0 };
+  }
+  // 一幅畫：set(i, j, d, 顏色) 以左下角為原點
+  function drawArt(set, pw, ph, kind, pal, fr, k) {
+    const thick = pw * ph >= 90 ? 2 : 1;
+    for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) {
+      if (i < thick || j < thick || i >= pw - thick || j >= ph - thick) {
+        set(i, j, 0, fr);
+        if (thick > 1 && (i === 0 || j === 0 || i === pw - 1 || j === ph - 1)) set(i, j, 1, mix(fr, 0x000000, 0.18));
+        continue;
+      }
+      const a = (i - thick + 0.5) / (pw - 2 * thick), b = (j - thick + 0.5) / (ph - 2 * thick), asp = (ph - 2 * thick) / (pw - 2 * thick);
+      let c;
+      if (kind === "land") { const hill = 0.34 + 0.15 * Math.sin(a * 5 + k); c = b > hill + 0.12 ? (Math.hypot(a - 0.74, (b - 0.76) * asp) < 0.11 ? pal[4] : pal[0]) : b > hill ? pal[2] : pal[3]; }
+      else if (kind === "portrait") { const hx = Math.abs(a - 0.5), head = Math.hypot(hx / asp * 1.2, b - 0.62) < 0.19, body = b < 0.4 && hx < 0.36 - b * 0.25; c = head ? pal[1] : body ? pal[3] : pal[0]; }
+      else if (kind === "still") { const vase = Math.abs(a - 0.5) < 0.12 && b > 0.16 && b < 0.5, fl = Math.hypot(a - 0.5, (b - 0.68) * asp) < 0.18; c = b < 0.16 ? pal[3] : vase ? pal[2] : fl ? pal[4] : pal[0]; }
+      else if (kind === "sea") { const wave = 0.42 + 0.04 * Math.sin(a * 9 + k); c = b > wave ? (b > 0.8 ? mix(pal[0], 0xFFFFFF, 0.25) : pal[0]) : b > wave - 0.08 ? mix(pal[3], 0xFFFFFF, 0.35) : pal[3]; if (b > wave && Math.abs(a - 0.3) < 0.03 && b < wave + 0.3) c = pal[1]; }
+      else if (kind === "moon") { c = Math.hypot(a - 0.68, (b - 0.72) * asp) < 0.13 ? pal[4] : b < 0.22 + 0.08 * Math.sin(a * 7 + k) ? pal[3] : pal[0]; if (c === pal[0] && hashI(i, j, k) < 0.05) c = pal[2]; }
+      else if (kind === "bamboo") { const st2 = [0.22, 0.5, 0.74].find(x => Math.abs(a - x) < 0.035), joint = st2 != null && Math.abs((b * 6) % 1 - 0.5) > 0.42, leaf = Math.abs(b - 0.75 - 0.25 * (a - 0.5)) < 0.04 && a > 0.3 && a < 0.9; c = st2 != null ? (joint ? pal[3] : pal[2]) : leaf ? pal[2] : (a > 0.82 && b < 0.2 && b > 0.1) ? pal[4] : pal[0]; }
+      else if (kind === "circles") { const d1 = Math.hypot(a - 0.38, (b - 0.42) * asp), d2 = Math.hypot(a - 0.66, (b - 0.62) * asp); c = d1 < 0.24 ? pal[1] : d2 < 0.18 ? pal[4] : pal[2]; }
+      else { c = a < 0.38 ? pal[1] : b > 0.55 ? pal[4] : pal[2]; }   // 三大塊色
+      set(i, j, 0, c);
+    }
+  }
+  /* 上半面牆：每面牆最多一件，種類整間不重複，有的牆留白 */
+  function upperMix(w, put, H, RY, th, wi, force) {
+    const ds = decoState(th), st = th.style || "E", seed = (th.seed || 7) * 31 + wi * 977;
+    const R = k => hashI(seed, k, wi + 11);
+    const y0 = RY + 2, y1 = H - 4, bh = y1 - y0 + 1;
+    if (bh < 5 || w.n < 16 || (!force && R(0) < 0.12)) return;   // 少數的牆上面留白
+    const rk = th.roomKind || "home", east = st === "C" || st === "J";
+    // 上半面牆能放的東西：先看房間用途，再看風格
+    const pool = rk === "school" ? ["clock", "hwin", "shelf", east ? "scroll" : "plant"]
+      : rk === "hall" ? (east ? ["scroll", "fan", "hwin", "clock"] : st === "Y" ? ["screen", "clock", "hwin"] : ["clock", "hwin", "tapestry"])
+      : rk === "work" ? (st === "Y" ? ["screen", "neon", "clock", "shelf"] : ["clock", "shelf", "hwin"])
+      : rk === "shop" ? (st === "Y" ? ["neon", "screen", "plant", "clock"] : east ? ["fan", "scroll", "plant", "clock", "hwin"] : ["clock", "plant", "shelf", "hwin", "tapestry"])
+      : (east ? ["scroll", "fan", "hwin", "shelf", "plant", "clock"] : st === "Y" ? ["neon", "screen", "shelf", "clock", "plant", "hwin"] : ["clock", "hwin", "shelf", "tapestry", "plant"]);
+    const free = pool.filter(t => !ds.used.has(t));
+    if (!free.length && !force) return;
+    const it = force || free[Math.floor(R(1) * free.length)]; ds.used.add(it);
+    if (w.n >= 60 && !w._second) { const w2 = Object.assign({}, w, { n: Math.floor(w.n / 2), _second: true }), w1 = Object.assign({}, w, { n: Math.floor(w.n / 2), _second: true }); w2.at = (u, y, d) => w.at(u + w1.n, y, d); w2.face = (u, y) => w.face(u + w1.n, y); upperMix(w1, put, H, RY, th, wi * 7 + 1, it); upperMix(w2, put, H, RY, th, wi * 7 + 2); return; }
+    const fr = ds.frames[0], wood = th.wain || 0x82593A;
+    const at = (wd) => Math.max(2, Math.min(w.n - wd - 2, Math.round(w.n * (0.25 + R(2) * 0.5) - wd / 2)));
+    if (it === "clock") {
+      const r = 3, cx = at(7) + r, cy = y0 + Math.floor(bh / 2);
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const d = Math.hypot(i, j); if (d > r + 0.3) continue; put(w, cx + i, cy + j, 0, d > r - 0.7 ? fr : (i === 0 && j > 0 && j < r - 0.5) || (j === 0 && i > 0 && i < r - 1) ? 0x2A2420 : 0xF4ECDC); }
+    } else if (it === "hwin") {
+      const ww = 6, hh = Math.min(6, bh - 1), u0 = at(ww + 2), yb = y0 + Math.floor((bh - hh) / 2), G0 = put.G;
+      for (let i = -1; i <= ww; i++) for (let j = -1; j <= hh; j++) {
+        const [fx, fy, fz] = w.face(u0 + i, yb + j), v = G0.get(fx, fy, fz); if (!v) continue;
+        const f = i === -1 || i === ww || j === -1 || j === hh || i === (ww >> 1);
+        G0.set(fx, fy, fz, f ? (th.frame || 0xF4EEE2) : 0xFFE6A8, f ? 0 : F_WIN);
+      }
+      for (let i = -2; i <= ww + 1; i++) put(w, u0 + i, yb - 2, 0, th.frame || 0xF4EEE2);
+    } else if (it === "shelf") {   // 短層板：一組書、一個罐子、一盆小植物
+      const len = 14, u0 = at(len), yb = y0 + 1, pal = ds.pals[ds.pals.length - 1];
+      for (let i = 0; i < len; i++) { put(w, u0 + i, yb, 0, wood); put(w, u0 + i, yb, 1, wood); put(w, u0 + i, yb, 2, mix(wood, 0x000000, 0.15)); }
+      put(w, u0 + 1, yb - 1, 0, mix(wood, 0, 0.25)); put(w, u0 + len - 2, yb - 1, 0, mix(wood, 0, 0.25));
+      for (let i = 0; i < 5; i++) for (let j = 1; j <= (i === 2 ? 4 : 3); j++) { put(w, u0 + 2 + i, yb + j, 0, i % 2 ? pal[1] : pal[3]); put(w, u0 + 2 + i, yb + j, 1, i % 2 ? pal[1] : pal[3]); }
+      for (let j = 1; j <= 2; j++) { put(w, u0 + 8, yb + j, 1, 0xE8E0D0); put(w, u0 + 9, yb + j, 1, 0xE8E0D0); }
+      put(w, u0 + 11, yb + 1, 1, 0xA85A3A); put(w, u0 + 11, yb + 2, 1, 0x5A8A48); put(w, u0 + 10, yb + 3, 1, 0x6A9A50); put(w, u0 + 12, yb + 3, 1, 0x6A9A50); put(w, u0 + 11, yb + 3, 2, 0x5A8A48);
+    } else if (it === "tapestry") {   // 掛毯：一根桿子、兩色寬條紋、底下流蘇
+      const tw = 7, th2 = Math.min(bh + 2, 10), u0 = at(tw), top = y1 + 1, pal = ds.pals[Math.max(0, ds.pals.length - 2)];
+      for (let i = -1; i <= tw; i++) put(w, u0 + i, top, 1, 0xC89A4A);
+      for (let i = 0; i < tw; i++) for (let j = 0; j < th2; j++) { if (j === th2 - 1 && i % 2) continue; put(w, u0 + i, top - 1 - j, 0, j === th2 - 1 ? pal[2] : (j >= 3 && j <= 4) ? pal[4] : pal[3]); }
+    } else if (it === "plant") {
+      const cx = at(5) + 2, py = y0 + Math.floor(bh * 0.5);
+      for (let y = py + 2; y < H - 2; y++) put(w, cx, y, 2, 0x5A4A3A);
+      for (let i = -1; i <= 1; i++) { put(w, cx + i, py, 2, 0xB86A44); put(w, cx + i, py + 1, 2, 0xB86A44); }
+      for (const [a, b, c] of [[-1, 2, 2], [1, 2, 2], [0, 2, 1], [-2, 1, 2], [2, 0, 2], [-2, -1, 2], [2, -2, 2], [-2, -3, 2], [1, -1, 3], [0, 3, 2]]) put(w, cx + a, py + b, c, (a + b) % 2 ? 0x4E7A3E : 0x6A9A50);
+    } else if (it === "scroll") {   // 掛軸
+      const sw = 6, sh = Math.min(bh + 1, 11), u0 = at(sw), top = y0 + sh - 1 + Math.floor((bh - sh) / 2);
+      for (let i = -1; i <= sw; i++) { put(w, u0 + i, top + 1, 1, 0x3A2418); put(w, u0 + i, top - sh, 1, 0x3A2418); }
+      for (let i = 0; i < sw; i++) for (let j = 0; j < sh; j++) {
+        const edge = i === 0 || i === sw - 1, mt = !edge && j > 3 && j < sh - 1 && (sh - 1 - j) < 3 - Math.abs(i - 2.5) * 1.1;
+        put(w, u0 + i, top - j, 0, edge ? 0x6A4A30 : (i === sw - 2 && j === sh - 3) ? 0xC03A2A : mt ? 0x5A5A5A : 0xF0E6CC);
+      }
+    } else if (it === "fan") {
+      const r = Math.min(5, bh - 1), cx = at(r * 2 + 1) + r, cy = y0 + Math.floor((bh - r) / 2), c = [0xF0E0C0, 0xE8C0C8, 0xC8D8E8][Math.floor(R(3) * 3)];
+      for (let i = -r; i <= r; i++) for (let j = 0; j <= r; j++) { const d = Math.hypot(i, j); if (d > r + 0.3 || d < 1.6) continue; put(w, cx + i, cy + j, 0, d > r - 0.7 ? 0x6A4A30 : c); }
+      put(w, cx, cy, 0, 0x6A4A30);
+    } else if (it === "neon") {   // 霓虹招牌：發光外框＋三個字塊
+      const nw = 11, nh = Math.min(bh, 5), u0 = at(nw), yb = y0 + Math.floor((bh - nh) / 2), c = neonFor(th, [0xFF5AA8, 0x5AE8FF, 0xFFD24A, 0xB07AFF]);
+      for (let i = 0; i < nw; i++) for (let j = 0; j < nh; j++) { const edge = i === 0 || j === 0 || i === nw - 1 || j === nh - 1, glyph = !edge && i % 3 !== 1 && j > 0 && j < nh - 1; put(w, u0 + i, yb + j, edge ? 0 : glyph ? 1 : 0, edge || glyph ? c : 0x1A1C22, edge || glyph ? F_GLOW : 0); }
+    } else if (it === "screen") {
+      const sw2 = 8, sh2 = Math.min(bh, 6), u0 = at(sw2), yb = y0 + Math.floor((bh - sh2) / 2), c = neonFor(th, [0x3AA8C8, 0x5AC87A, 0xC87A3A]);
+      for (let i = 0; i < sw2; i++) for (let j = 0; j < sh2; j++) { const edge = i === 0 || j === 0 || i === sw2 - 1 || j === sh2 - 1; put(w, u0 + i, yb + j, 0, edge ? 0x22252C : j === sh2 - 2 && i > 1 && i < sw2 - 3 ? mix(c, 0xFFFFFF, 0.5) : c, edge ? 0 : F_GLOW); }
+    }
+  }
+
+  /* 牆面中段的掛畫（家具擺好之後才掛）：每面牆最多一幅、整間最多三幅（小房間兩幅），
+   * 配色、內容、畫框、尺寸都不重複；掛在前面家具的上方，大小不同所以高低自然錯開。
+   * 回傳每幅畫的方塊（給 withWallItems 算進那面牆，跟著牆變透明） */
+  function midArt(G, th, W, D) {
+    if (!upperOn(th) || th.upper !== "D") return [];
+    const nx = Math.round(W / V), nz = Math.round(D / V), x0 = -Math.round(W / 2 / V), z0 = -Math.round(D / 2 / V), x1 = x0 + nx, z1 = z0 + nz;
+    const H = Math.round(th.ceil / V), st = th.style || "E", sd = th.seed || 7, ds = decoState(th);
+    const cw = th.cut ? Math.round(th.cut[0] / V) : 0, cd = th.cut ? Math.round(th.cut[1] / V) : 0;
+    let walls = [
+      { s: "L", n: nz, at: (u, y, d) => [x0 + d, y, z0 + u], face: (u, y) => [x0 - 1, y, z0 + u] },
+      { s: "B", n: nx - cw, at: (u, y, d) => [x0 + u, y, z0 + d], face: (u, y) => [x0 + u, y, z0 - 1] },
+      { s: "R", n: nz - cd, at: (u, y, d) => [x1 - 1 - d, y, z0 + cd + u], face: (u, y) => [x1, y, z0 + cd + u] },
+      { s: "F", n: nx, at: (u, y, d) => [x0 + u, y, z1 - 1 - d], face: (u, y) => [x0 + u, y, z1], door: [-x0 - 7, -x0 + 6] }
+    ];
+    walls = walls.map((w, i) => [hashI(sd, i, 21), w]).sort((p, q) => p[0] - q[0]).map(q => q[1]);
+    const rk = th.roomKind || "home";
+    // 掛畫數量：館藏最多、學校和工坊少一點
+    const cap = Math.min((W * D < 44 ? 3 : 5) + (rk === "hall" ? 1 : rk === "school" || rk === "work" ? -2 : 0), ds.pals.length, ds.kinds.length, ds.frames.length, ds.sizes.length), out = [];   // 不夠不重複就少掛
+    // 第一輪每面牆一幅，第二輪夠長的牆再多一幅
+    for (const w of [...walls, ...walls.filter(w => w.n >= 60)]) {
+      if (ds.art >= cap) break;
+      const k = ds.art;
+      let [pw, ph] = ds.sizes[k];
+      if ((st === "C" || st === "J") && k === 0) { pw = 6; ph = 12; }   // 中日式第一幅是直長的畫軸尺寸
+      // 從牆中間往兩邊找空位
+      const mid = Math.round(w.n / 2 - pw / 2), tries = [];
+      for (let t = 0; t < w.n; t += 2) { tries.push(mid + t); if (t) tries.push(mid - t); }
+      let spot = null;
+      for (const u of tries) {
+        if (u < 3 || u + pw > w.n - 3) continue;
+        if (w.door && u + pw > w.door[0] - 2 && u < w.door[1] + 2) continue;
+        let top = -1;
+        for (let i = -1; i <= pw; i++) for (let y = 0; y < UPPER_Y - 1; y++) for (let d = 0; d <= 2; d++) { const [x, yy, z] = w.at(u + i, y, d); if (G.has(x, yy, z) && y > top) top = y; }
+        const yb = Math.max(14, top + 4);
+        if (yb + ph > H - 4) continue;
+        let ok = true;
+        for (let i = -2; i <= pw + 1 && ok; i++) for (let j = -2; j <= ph + 1 && ok; j++) {
+          const v = G.get(...w.face(u + i, yb + j)); if (!v || (v.f & F_WIN) || v.c === (th.frame || 0xF4EEE2)) { ok = false; break; }
+          for (let d = 0; d <= 3; d++) { const [x, y, z] = w.at(u + i, yb + j, d); if (G.has(x, y, z) && !(y === UPPER_Y && d === 0) && !(y >= H - 2)) { ok = false; break; } }
+        }
+        if (ok) { spot = [u, yb]; break; }
+      }
+      if (!spot) continue;
+      const [u, yb] = spot, vox = [];
+      const set = (i, j, d, c) => { const [x, y, z] = w.at(u + i, yb + j, d); G.set(x, y, z, c, 0); vox.push([x, y, z]); };
+      drawArt(set, pw, ph, ds.kinds[k % ds.kinds.length], ds.pals[k % ds.pals.length], ds.frames[k % ds.frames.length], sd + k);
+      out.push(vox); ds.art++;
+    }
+    return out;
   }
 
   /* ── 右牆、前牆（前牆中間一扇門）──
@@ -709,9 +985,15 @@
       }
     }
     put(dx1 - 1, 10, z1, 0xD8A840);
-    const base = 2;
+    upperDeco(G, th, W, D, "RF");
+    const base = 2, up = upperOn(th);
     return (x, y, z) => {
       if (y < base) return null;
+      if (up && y >= UPPER_Y - 4) {   // 上半面牆的線板、高層板：離牆 4 格內算那面牆
+        const dB = cw && x >= x1 - cw ? z - z0 - cd : z - z0;
+        const near = [["L", x - x0], ["B", dB], ["R", x1 - 1 - x], ["F", z1 - 1 - z]].filter(q => q[1] >= 0 && q[1] < 4).sort((p, q) => p[1] - q[1]);
+        if (near.length) return near[0][0];   // 牆角兩面都近的時候，算最近的那面
+      }
       if (x < x0) return "L";
       if (z < z0) return "B";
       if (x >= x1) return "R";
@@ -1038,7 +1320,9 @@
     const out = [].concat(...res);
     const occ = occupancy(G, W, D);
     // 娃娃屋：家具擺好之後才補右牆、前牆（不影響擺放和走路的格子），四面牆分開成網格，擋到鏡頭的那面可以變透明
-    const sideOf = theme.outdoor ? null : withWallItems(outerWalls(G, W, D, theme), wallItems, W, D, theme);
+    const walls0 = theme.outdoor ? null : outerWalls(G, W, D, theme);
+    if (walls0) for (const vox of midArt(G, theme, W, D)) wallItems.push({ type: "frames", vox });   // 牆面中段的掛畫：家具、四面牆都好了才掛
+    const sideOf = theme.outdoor ? null : withWallItems(walls0, wallItems, W, D, theme);
     const ms = opt2 && opt2.noMesh ? {} : toMeshes(T, G, { side: sideOf });
     return { meshes: ms, grid: G, lights, occ, spec: out, clash: ctx.clash, topAt: (x, z, maxY) => topAt(G, x, z, maxY) };
   }
