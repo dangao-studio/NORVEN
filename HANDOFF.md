@@ -294,3 +294,11 @@ node tools/validate.js .      # 檢查行程、地點、事件能不能觸發、
 - outerWalls 的 `sideOf`：`UPPER_Y - 4` 以上、離牆 4 格內的方塊算最近的那面牆（線板、層板、吊盆栽跟著牆變透明）。
 - 舊的 A／B／C 版（只有線板／線板＋高窗／線板＋整排層板）程式還在 `upperDeco` 裡，`th.upper` 設成那幾個字母就會用。
 - 配色跟壁紙搭（同版本內調整）：`decoState` 先挑主色色相跟壁紙相近或對比的配色（`ART_BY_STYLE` 裡留前幾名），再用 `harmonize()` 把每個顏色的色相往壁紙（或對比色）靠 35%、彩度依壁紙收、混 18% 牆色、深色混一點飾條色。畫框改用房間自己的飾條、護牆板、壁紙深色、窗框色（歐式多金框、賽博多金屬框），彼此差太少的去掉。霓虹招牌、螢幕的顏色用 `neonFor()` 選色相最接近壁紙或對比色的那個。層板上的書、掛毯也用調過的配色。
+
+## v3.29.0 室外地點全部重新布置
+- 新檔 `data/outdoor.js`（接在 interiors-extra.js 後面，index.html、sw.js 都有加）：16 個戶外地點（鐘塔廣場、公園、河岸步道、地下湖、夜市、舊物市場、機械市集、轉角騎樓、石造街區、塗鴉街、立體街廊、生活區、轉運站、舊站、表演廣場、草藥市集）整份換掉 `items`。原則：四邊有邊界（樹籬、花台、欄杆、騎樓），中間留走路的空地，每個地點有自己的主題物件。手機的單獨畫面和電腦版 3D 小鎮（platModel）用同一份。
+- voxroom 新的戶外家具（真實公尺，不套 OUTK）：planter 花台、hedge 樹籬、fence 欄杆、parasol 陽傘桌、cart 小吃推車、blanket 舊物地攤、barrel（fire: 火桶）、cone、pallet、scrap 廢鐵堆、neon 立式霓虹、crystals 水晶群、stalag 石筍、shrooms 發光蘑菇、boat、reeds、lily、bollard、mailbox、phonebooth、shelter 候車亭、ticket、luggage、arch、kiosk、lamp2 雙頭路燈、lantpost 燈籠柱、signpost、flowerbed 花圃、pond 池塘、bridge 小拱橋（F_DECK 可以走）、pavilion 涼亭、tram 電車、clockpost、puddle、manhole、stage 舞台（F_DECK）、colonnade 騎樓、birds 鴿子。lanterns 多了 n（幾顆）、y（高度）、c（顏色）。布置編輯器的清單和名稱也加了。
+- `dy`：放在平台、舞台上面的東西（轉運站候車亭、表演廣場的音箱鼓組、立體街廊露台上的花台陽傘）。有 dy 的、還有 `ONTOP`（tram、boat、lily、birds、puddle、manhole）不做重疊檢查，不會被挪走或丟掉——之前戶外的東西跟別的重疊會被 nudge，找不到位置就整件不放。
+- 地面（`GROUND`）重做：`vnoise()` 平滑雜訊做大塊深淺；石板錯縫一塊一色、偶爾青苔；方磚有深色點綴；草地斑塊＋極少的小野花；柏油補丁和裂縫；洞穴濕亮點。外圍兩格路緣石（`CURB`，草地是一圈小石頭），石板／方磚／柏油的最外圈凸起一格（10 公分，F_NOAO 不擋路）；`th.noFloor`（小鎮上的夜市）不凸，`th.noCurb` 可以關掉。
+- `groundLife()`（家具擺好之後）：沒被蓋到的草地長草叢、小花；石板、柏油幾片落葉；洞穴小石頭和小螢光。都在 20 公分以下。shell 用 `th._gnd` 記原本的地面顏色，被步道、水面、地毯蓋掉的就不長。
+- 地下湖：暗的戶外 hemi 0.5（原本 0.14）、點光距離 6，水晶燈 1.4、蘑菇 0.7，暗但看得清楚。
