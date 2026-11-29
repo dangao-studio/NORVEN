@@ -3255,7 +3255,10 @@
     while (g.children.length) g.remove(g.children[0]);
     const fl = floorsOf(id), fi = Math.min(RM.floor, fl.length - 1), F = fl[fi], ov = roomEdits()[id + "#" + fi];
     const [W, D] = F.size || roomSize(id); RM.W = W; RM.D = D; RM.spots = [];
-    const spec = ov ? ov.items : (F.items || []), th = Object.assign({}, styleTheme(id, fi, roomTheme(id, F)), ov && ov.theme || {});
+    const th = Object.assign({}, styleTheme(id, fi, roomTheme(id, F)), ov && ov.theme || {});
+    // 風格房間各多一件：中式屏風、日式榻榻米角落、賽博懸浮螢幕（自動找位置；自己布置過的房間不加）
+    const EXTRA = { C: "pscreen", J: "tatami", Y: "holo" }, ex = !ov && !th.outdoor && EXTRA[th.style];
+    const spec = ov ? ov.items : (F.items || []).concat(ex && !(F.items || []).some(it => it[0] === ex) ? [[ex, null, null, { gen: 1 }]] : []);
     RM.spec = spec;
     RM.theme = th;
     // 天花板吊燈：小房間一盞、中房間兩盞、大房間四盞，平均分布，燈的高度跟著天花板
@@ -4064,7 +4067,7 @@
     ["planter", "花台"], ["hedge", "樹籬"], ["fence", "欄杆"], ["flowerbed", "花圃"], ["parasol", "陽傘桌"], ["cart", "小吃推車"], ["kiosk", "小亭子"], ["lamp2", "雙頭路燈"], ["lantpost", "燈籠柱"],
     ["mailbox", "郵筒"], ["phonebooth", "電話亭"], ["bollard", "路樁"], ["signpost", "路標"], ["clockpost", "立鐘"], ["barrel", "木桶"], ["pallet", "棧板"], ["cone", "三角錐"], ["birds", "鴿子"], ["pond", "池塘"]
   ];
-  const FNAME = Object.assign({ blanket: "舊物地攤", scrap: "廢鐵堆", neon: "霓虹招牌", crystals: "水晶群", stalag: "石筍", shrooms: "發光蘑菇", boat: "小船", reeds: "蘆葦", lily: "荷葉", shelter: "候車亭", ticket: "售票機", luggage: "行李", arch: "拱門", bridge: "小橋", pavilion: "涼亭", tram: "電車", puddle: "水窪", manhole: "水溝蓋", stage: "舞台", colonnade: "騎樓", menuboard: "菜單板", stairs: "樓梯", pans: "鍋具", catbed: "貓窩", herbs: "香草", lanterns: "燈籠", sign: "招牌", stall: "攤位", machine: "機器",
+  const FNAME = Object.assign({ pscreen: "屏風", tatami: "榻榻米", holo: "懸浮螢幕", blanket: "舊物地攤", scrap: "廢鐵堆", neon: "霓虹招牌", crystals: "水晶群", stalag: "石筍", shrooms: "發光蘑菇", boat: "小船", reeds: "蘆葦", lily: "荷葉", shelter: "候車亭", ticket: "售票機", luggage: "行李", arch: "拱門", bridge: "小橋", pavilion: "涼亭", tram: "電車", puddle: "水窪", manhole: "水溝蓋", stage: "舞台", colonnade: "騎樓", menuboard: "菜單板", stairs: "樓梯", pans: "鍋具", catbed: "貓窩", herbs: "香草", lanterns: "燈籠", sign: "招牌", stall: "攤位", machine: "機器",
     servers: "伺服器", cables: "電線", ledstrip: "燈條", ritual: "法陣", dimbox: "異次元箱", labelwall: "標籤牆", junk: "雜物", hammock: "吊床", scrolls: "卷軸", altar: "祭壇",
     bench2: "長凳", display: "展示櫃", mannequin: "假人", podium: "講台", classroom: "課桌椅", caseboard: "線索板", radios: "收音機", parts: "零件", toolwall: "工具牆",
     welder: "焊接台", tank: "水箱", candle: "蠟燭", lights: "燈串", stars: "星星", starwall: "星空牆", perch: "棲木", rods: "釣竿", dock: "碼頭", water: "水", rocks: "石頭",
