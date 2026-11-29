@@ -302,3 +302,16 @@ node tools/validate.js .      # 檢查行程、地點、事件能不能觸發、
 - 地面（`GROUND`）重做：`vnoise()` 平滑雜訊做大塊深淺；石板錯縫一塊一色、偶爾青苔；方磚有深色點綴；草地斑塊＋極少的小野花；柏油補丁和裂縫；洞穴濕亮點。外圍兩格路緣石（`CURB`，草地是一圈小石頭），石板／方磚／柏油的最外圈凸起一格（10 公分，F_NOAO 不擋路）；`th.noFloor`（小鎮上的夜市）不凸，`th.noCurb` 可以關掉。
 - `groundLife()`（家具擺好之後）：沒被蓋到的草地長草叢、小花；石板、柏油幾片落葉；洞穴小石頭和小螢光。都在 20 公分以下。shell 用 `th._gnd` 記原本的地面顏色，被步道、水面、地毯蓋掉的就不長。
 - 地下湖：暗的戶外 hemi 0.5（原本 0.14）、點光距離 6，水晶燈 1.4、蘑菇 0.7，暗但看得清楚。
+
+## v3.30.0 重做粗糙的物件
+- voxroom 重畫（程式裡標 v3.30）：bench2 公園長椅（木條座面＋靠背、鑄鐵腳和扶手；`style: "stone"` 石頭長凳，石造街區用）、fountain 噴水池（圓形石池＋寬坐沿、兩層水盤、一條條往下流的水；尺寸照舊：直徑 3.2×wk、池邊 0.6 公尺，town3d 的座位不用改）、clocktower 大鐘塔（三層台階、粗石基座和拱門、隅石塔身與細長拱窗、圓鐘面有刻度和指針、角上小尖塔、鐘樓拱窗裡有鐘、銅綠尖頂＋老虎窗＋風向雞）、tree（kind：broad／conifer／birch／cherry／maple，沒指定照 seed 混闊葉、針葉、白樺；闊葉是幾個球疊成、只留外殼、一叢一叢亮暗）、bush、bike（看得出輪子、三角車架、座墊、把手，偶數 seed 有前籃）、graffiti（3 公尺水泥牆、泡泡字 PERO／NOVA／YO!／ZAP／LOVE 依 seed、外框、滴漆、星星；從地面立起來所以不再加 PROP 腳架）、hydrant、trash、gears（柱子撐的木板上三顆有齒齒輪）、newsstand（雜誌架、報紙、條紋雨遮、小凳子）、welder（氣瓶、錶、電纜、面罩、火花）、machine（鉚釘鐵櫃、飛輪、壓力錶、管子、警示條）。
+- 戶外會被 OUTK 放大的（tree 2.6、fountain 2、bush 1.5、newsstand 1.25）在 case 裡除以 `o.k`，用真實公尺畫，細節不會被放大成粗塊。
+- data/outdoor.js：塗鴉牆各給 seed（字和配色不同），石造街區的長凳用石頭款。
+
+## v3.31.0 室內家具跟著房間風格
+- `putItem` 把房間風格 `theme.style`（town3d styleTheme：E／C／J／Y）塞進每件家具的 `o.st`；`vfurn` 一開始設 `CUR_ST`，`FURN_ST[type][st]`（沒有就用 `any`、再沒有用 `E`）有定義的就整件換畫法。
+- 有風格版本的：bed（E 床頭板有面板、被子垂邊、兩個枕頭、床尾毯；C 架子床：四柱、楣板、朱漆銅件、格子欄板、錦緞被；J 寬一圈的低木台＋厚床墊＋紙門床頭板；Y 金屬床架＋底下霓虹、斜切床頭板一道光）、sofa（E 座墊靠墊分塊、圓扶手；C 羅漢床：三面格子圍板、座褥；J 淺木框矮沙發；Y 模組沙發＋霓虹底）、nightstand、coffeetable（C 炕桌＋茶具；J 圓矮桌＋兩個坐墊；Y 發光邊玻璃桌）、sideboard（C 翹頭條案＋青花瓶香爐；J 階梯櫃；Y 金屬櫃＋燈條）、lamp（C 宮燈；J 行燈；Y 發光管）。
+- 共用結構換風格、桌上東西照舊：`tableBody`（C 八仙桌、J 淺木、Y 玻璃面＋單柱）、`deskBody`（C 翹頭書案＋筆筒硯台；Y 金屬桌＋兩個發光螢幕＋發光鍵盤，回傳 true 表示自己帶桌上的東西；J 桌上換紙燈）、`shelfBody`（E 頂線板＋踢腳；C 博古架不規則格子；J 淺木開放架；Y 金屬架＋發光層板）、`chairV`（E 橫條靠背；C 官帽椅：出頭搭腦、靠背板、扶手、腳踏棖；J 三根細條；Y 金屬管＋上緣一道光）。
+- 尺寸、座面 0.45、床面 0.45 都跟原本一樣（town3d spotsOf 本來就用 topAt 量實際高度）。
+- 風格房間自動多一件（town3d buildRoom，沒自己布置過的房間才加、自動找位置）：C `pscreen` 四扇屏風、J `tatami` 榻榻米角落（兩張蓆、矮桌、茶具、坐墊）、Y `holo` 懸浮螢幕。SIZE、布置編輯器名稱都加了。
+- 舊的 bed／sofa／nightstand／coffeetable／sideboard／lamp case 拿掉了（都改由 FURN_ST 畫）。
