@@ -129,11 +129,25 @@
       case "gamechair":
         B(0.5, 0.1, 0.5, 0x22262E, 0, 0.3, 0); B(0.1, 0.3, 0.1, 0x555A66, 0, 0, 0); B(0.5, 0.1, 0.1, 0x555A66, 0, 0, 0); B(0.1, 0.1, 0.5, 0x555A66, 0, 0, 0);
         B(0.5, 0.8, 0.1, 0x22262E, 0, 0.4, -0.22, 0, (i, j) => (i === 0 || i === 4 || j === 7) ? 0x8EEA3A : 0x22262E); break;
-      case "bench2": {   // len：長椅長度（公尺，預設 1.3），超過 1.6 公尺中間多一組椅腳
-        const L = o.len || 1.3;
-        B(L, 0.1, 0.4, c, 0, 0.4, 0, 0, (i, j, k) => k % 2 ? c : mix(c, 0x000000, 0.12));
-        B(0.1, 0.4, 0.4, 0x3B3F4A, -(L / 2 - 0.1), 0, 0); B(0.1, 0.4, 0.4, 0x3B3F4A, L / 2 - 0.1, 0, 0);
-        if (L > 1.6) B(0.1, 0.4, 0.4, 0x3B3F4A, 0, 0, 0);
+      case "bench2": {   // 公園長椅（v3.30）：木條座面＋靠背、鑄鐵椅腳和扶手；style "stone"：石頭長凳。len 長度（預設 1.3）
+        const L = o.len || 1.3, iron = 0x2E3238, ironL = 0x3E434C;
+        if (o.style === "stone") {
+          const sc = c || 0x9A9488;
+          B(L, 0.1, 0.5, mix(sc, 0xFFFFFF, 0.1), 0, 0.35, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || i === ni - 1 || k === 0 || k === nk - 1) ? sc : mix(sc, 0xFFFFFF, 0.12));
+          for (const sx of [-(L / 2 - 0.2), L / 2 - 0.2]) B(0.3, 0.35, 0.4, mix(sc, 0x000000, 0.1), sx, 0, 0, 0, (i, j) => j === 0 ? mix(sc, 0x000000, 0.2) : mix(sc, 0x000000, 0.1));
+          break;
+        }
+        const wd = c || 0x8A5A3A, wd2 = mix(wd, 0x000000, 0.18), wd3 = mix(wd, 0xFFFFFF, 0.1);
+        for (let s = 0; s < 3; s++) B(L, 0.1, 0.1, s === 1 ? wd3 : wd, 0, 0.4, -0.15 + s * 0.15, 0, i => (i + s * 2) % 9 === 0 ? wd2 : (s === 1 ? wd3 : wd));
+        for (let s = 0; s < 2; s++) B(L, 0.1, 0.1, s ? wd : wd3, 0, 0.6 + s * 0.2, -0.24);
+        const ends = [-(L / 2 - 0.1), L / 2 - 0.1]; if (L > 1.6) ends.push(0);
+        for (const sx of ends) {
+          B(0.1, 0.4, 0.1, iron, sx, 0, 0.12); B(0.1, 0.4, 0.1, iron, sx, 0, -0.18);       // 前後腳
+          B(0.1, 0.1, 0.4, ironL, sx, 0.3, -0.03);                                         // 座面下的橫桿
+          B(0.1, 0.5, 0.1, iron, sx, 0.5, -0.26);                                          // 靠背柱
+          if (sx !== 0) { B(0.1, 0.1, 0.4, iron, sx, 0.6, -0.05); B(0.1, 0.2, 0.1, iron, sx, 0.4, 0.12); B(0.1, 0.1, 0.1, ironL, sx, 0.6, 0.16); }   // 扶手
+          B(0.1, 0.1, 0.1, ironL, sx, 0, 0.18); B(0.1, 0.1, 0.1, ironL, sx, 0, -0.24);     // 腳底的捲邊
+        }
         break; }
       case "table": {
         const Bt = lift(B, 0.5, 0.15);
@@ -449,9 +463,21 @@
         break;
       case "statue":
         B(0.5, 0.4, 0.5, 0xC8C0B0, 0, 0, 0); B(0.3, 0.6, 0.3, 0xD8D0C0, 0, 0.4, 0); B(0.2, 0.2, 0.2, 0xD8D0C0, 0, 1.0, 0); B(0.1, 0.3, 0.1, 0xD8D0C0, 0.2, 0.7, 0); break;
-      case "newsstand":
-        B(1.4, 0.8, 0.5, 0x6B5A4A, 0, 0, 0); B(1.6, 0.1, 0.7, 0x2F6B5A, 0, 1.6, 0); B(0.1, 0.8, 0.1, 0x3B3F4A, -0.7, 0.8, -0.2); B(0.1, 0.8, 0.1, 0x3B3F4A, 0.7, 0.8, -0.2);
-        for (let i = 0; i < 6; i++) B(0.2, 0.3, 0.1, [0xC0603F, 0x4A6FA5, 0xE0B54A, 0x2F8A6A, 0xD98AA0, 0x7C5CC4][i], -0.55 + i * 0.22, 0.8, 0.15); break;
+      case "newsstand": {   // 書報攤（v3.30）：木頭攤子、斜放的雜誌架、成疊的報紙、條紋雨遮、側邊海報（真實公尺，除以 o.k）
+        const K = o.k || 1, S = v => Math.round(v / K * 1000) / 1000;
+        const b = (w, h, d, cc, x, y, z, f, p) => B(S(w), S(h), S(d), cc, S(x), S(y), S(z), f || 0, p);
+        const wd = 0x7A5A3E, wd2 = 0x5E4430, aw = o.c || 0x2F6B5A;
+        b(1.8, 0.9, 0.7, wd, 0, 0, 0, 0, (i, j) => j === 0 ? wd2 : (i % 6 === 0 ? wd2 : wd));
+        b(1.9, 0.1, 0.8, 0xC8B088, 0, 0.9, 0.05);
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) b(0.2, 0.3, 0.1, pick([0xC0603F, 0x4A6FA5, 0xE0B54A, 0x2F8A6A, 0xD98AA0, 0x7C5CC4, 0xF4F0E4, 0x3A3A3A], i * 3 + r * 5 + 1), -0.75 + i * 0.25, 1.0 + r * 0.32, -0.3 + r * 0.08);
+        for (let r = 0; r < 3; r++) b(1.8, 0.1, 0.1, wd2, 0, 0.95 + r * 0.32, -0.25 + r * 0.08);
+        for (let i = 0; i < 3; i++) { b(0.4, 0.1 + i * 0.05 > 0.15 ? 0.2 : 0.1, 0.3, 0xE8E4DA, -0.55 + i * 0.5, 1.0, 0.25); b(0.4, 0.1, 0.3, 0xD8D4CA, -0.55 + i * 0.5, 1.2, 0.25); }
+        for (const sx of [-0.9, 0.9]) b(0.1, 1.5, 0.1, wd2, sx, 0.9, -0.3);
+        b(2.2, 0.1, 1.2, aw, 0, 2.4, 0.15, 0, i => i % 4 < 2 ? aw : 0xF4F0E4); b(2.2, 0.2, 0.1, aw, 0, 2.2, 0.75, 0, i => i % 4 < 2 ? aw : 0xF4F0E4);
+        b(0.1, 0.8, 0.6, 0xF4E8C8, 0.95, 1.2, 0, 0, (i, j, k) => (j % 3 === 1 && k > 0 && k < 5) ? 0x8A3A34 : 0xF4E8C8);
+        b(0.3, 0.4, 0.3, 0x3A6E9A, -1.15, 0, 0.4); b(0.4, 0.1, 0.4, 0x2A4E6A, -1.15, 0.4, 0.4);   // 小凳子
+        b(0.2, 0.2, 0.2, 0xFFE6A8, 0, 2.2, 0.2, F_GLOW); B.light(0, S(2.0), S(0.4), 0xFFD08A, 0.35);
+        break; }
       case "clothes":
         B(0.1, 1.7, 0.1, 0x9A9A9A, -0.5, 0, 0); B(0.1, 1.7, 0.1, 0x9A9A9A, 0.5, 0, 0); B(1.1, 0.1, 0.1, 0x9A9A9A, 0, 1.7, 0);
         for (let i = 0; i < 5; i++) B(0.1, 0.8 - (i % 2) * 0.2, 0.4, (o.pal || [0xC2455A, 0x4A6FA5, 0xF2C14E, 0x2F5D50, 0xE8DCC8])[i % 5], -0.36 + i * 0.18, 0.9 + (i % 2) * 0.2, 0); break;
@@ -479,8 +505,29 @@
       case "crates":
         B(0.6, 0.5, 0.6, 0x9C7A55, 0, 0, 0, 0, (i, j, k) => (i === 0 || i === 5 || j === 0 || j === 4) ? 0x7A5A3A : 0x9C7A55);
         B(0.5, 0.4, 0.5, 0x8A6A4A, 0.1, 0.5, -0.05); B(0.5, 0.5, 0.5, 0x9C7A55, 0.6, 0, 0.1, 0, (i, j) => (i === 0 || i === 4 || j === 0 || j === 4) ? 0x7A5A3A : 0x9C7A55); break;
-      case "graffiti":
-        B(2.0, 1.4, 0.1, 0x6A6E78, 0, 0.3, 0.05, 0, (i, j) => { const h = hashI(i >> 1, j >> 1, 9); return h < 0.18 ? 0xE8402A : h < 0.34 ? 0x4AC8E8 : h < 0.48 ? 0xF4D35E : h < 0.58 ? 0x8EEA3A : 0x6A6E78; }); break;
+      case "graffiti": {   // 塗鴉牆（v3.30）：一面水泥牆，大大的泡泡字＋外框、亮點、滴下來的顏料，旁邊一顆星星（seed 換字和配色）
+        const sd = o.seed || 0, WW = 3.0, HH = 1.9;
+        const wall = 0x8A8A86, PAL = [[0xFF5AA8, 0xFFB0D8], [0x4AC8E8, 0xB8F0FF], [0xF4D35E, 0xFFF0A8], [0x8EEA3A, 0xD8FFA8], [0xFF8A3A, 0xFFD0A0]];
+        const p1 = PAL[sd % 5], p2 = PAL[(sd + 2) % 5];
+        const WORDS = ["PERO", "NOVA", "YO!", "ZAP", "LOVE"], word = WORDS[sd % WORDS.length];
+        const F = { P: ["111", "101", "111", "100", "100"], E: ["111", "100", "110", "100", "111"], R: ["110", "101", "110", "101", "101"], O: ["111", "101", "101", "101", "111"], N: ["101", "111", "111", "111", "101"], V: ["101", "101", "101", "101", "010"], A: ["010", "101", "111", "101", "101"], Y: ["101", "101", "010", "010", "010"], "!": ["010", "010", "010", "000", "010"], Z: ["111", "001", "010", "100", "111"], L: ["100", "100", "100", "100", "111"] };
+        const nx = Math.round(WW / V), ny = Math.round(HH / V), pix = new Map();
+        const gw = word.length * 7 - 1, gx0 = Math.floor((nx - gw) / 2), gy0 = 5;   // 字的位置（格）
+        [...word].forEach((ch, li) => { const g = F[ch] || F.O; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (g[r][q] === "1") for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) pix.set((gx0 + li * 7 + q * 2 + a) + "," + (gy0 + (4 - r) * 2 + b), 1); });
+        const at = (i, j) => pix.has(i + "," + j);
+        B(WW, HH, 0.2, wall, 0, 0, 0, 0, (i, j, k) => {
+          if (k === 0) return j === 0 ? mix(wall, 0x000000, 0.2) : wall;
+          const h = hashI(i, j, sd + 7);
+          if (at(i, j)) { const top = j >= gy0 + 6; return (h < 0.05) ? 0xFFFFFF : top ? p1[1] : p1[0]; }
+          let ol = false; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (at(i + di, j + dj)) { ol = true; break; }
+          if (ol) return 0x1A1A22;
+          if (j < gy0 && j > 0 && at(i, gy0) && hashI(i, 3, sd) < 0.35 && gy0 - j < 1 + hashI(i, 4, sd) * 4) return p1[0];   // 滴下來
+          const sx = i - (gx0 + gw + 3), sy = j - (gy0 + 13); if (Math.abs(sx) + Math.abs(sy) * 0.6 < 2.2 || (Math.abs(sx) < 0.6 && Math.abs(sy) < 3.5) || (Math.abs(sy) < 0.6 && Math.abs(sx) < 3.5)) return p2[0];   // 星星
+          if (j > ny - 4 && h < 0.3) return mix(p2[0], wall, 0.6);   // 舊的、褪色的噴漆
+          return h < 0.08 ? mix(wall, 0x000000, 0.08) : h > 0.94 ? mix(wall, 0xFFFFFF, 0.08) : wall;
+        });
+        B(WW + 0.2, 0.1, 0.3, mix(wall, 0x000000, 0.15), 0, HH, 0);
+        break; }
       case "spray":
         for (let i = 0; i < 4; i++) B(0.1, 0.2, 0.1, [0xE8402A, 0x4AC8E8, 0xF4D35E, 0x8EEA3A][i], -0.15 + i * 0.1, 0, 0); break;
       case "vending":
@@ -518,8 +565,18 @@
       case "parts":
         B(1.0, 1.4, 0.4, 0x5A5E66, 0, 0, 0.15, 0, (i, j, k) => k > 0 && i > 0 && i < 9 && j % 4 !== 0 ? 0x2A2E36 : 0x5A5E66);
         for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) B(0.1, 0.1, 0.1, pick([0xC8C8D0, 0xD8B04A, 0xB87050, 0x2FA85C], r + i), -0.3 + i * 0.2, 0.1 + r * 0.4, 0.2); break;
-      case "welder":
-        B(0.5, 0.6, 0.4, 0x3A5A8A, 0, 0, 0); B(0.3, 0.2, 0.1, 0x22252C, 0, 0.3, 0.2); B(0.1, 0.1, 0.1, 0xFF8A2A, 0.15, 0.5, 0.2, F_GLOW); break;
+      case "welder": {   // 焊接推車（v3.30）：兩支氣瓶、主機上的錶、電纜捲、面罩、一點火花
+        const cart = 0x3A5A8A;
+        B(0.8, 0.1, 0.5, 0x2E3238, 0, 0.2, 0); for (const sx of [-0.3, 0.3]) B(0.1, 0.2, 0.2, 0x1A1A1A, sx, 0, 0.2);
+        B(0.5, 0.5, 0.4, cart, -0.1, 0.3, 0, 0, (i, j) => j === 4 ? mix(cart, 0xFFFFFF, 0.2) : cart);
+        for (const [sx, dial] of [[-0.25, 0xF4F0E4], [0.0, 0xF4F0E4]]) { B(0.1, 0.1, 0.1, dial, sx, 0.6, 0.2); B(0.1, 0.1, 0.1, 0x1A1A1A, sx, 0.6, 0.25); }
+        B(0.1, 0.1, 0.1, 0xFF4A3A, 0.05, 0.45, 0.2, F_GLOW);
+        for (const [sx, gc] of [[0.25, 0x2E7A4A], [0.38, 0xC0302A]]) { B(0.1, 1.0, 0.2, gc, sx, 0.3, -0.05); B(0.1, 0.1, 0.1, 0xB8BCC4, sx, 1.3, -0.05); }
+        for (let a = 0; a < 12; a++) { const t = a / 12 * Math.PI * 2; B(0.1, 0.1, 0.1, 0x1A1A1A, -0.1 + Math.round(Math.cos(t) * 2) / 10, 0.95 + Math.round(Math.sin(t) * 1.5) / 10, 0.25); }
+        B(0.3, 0.3, 0.1, 0x2A2A2E, -0.15, 0.8, -0.1); B(0.2, 0.1, 0.1, 0x3AB8A8, -0.15, 0.9, -0.05);   // 面罩
+        for (const [x, y] of [[0.5, 0.1], [0.55, 0.2], [0.45, 0.15], [0.6, 0.05]]) B(0.1, 0.1, 0.1, 0xFFC84A, x, y, 0.2, F_GLOW);
+        B.light(0.5, 0.3, 0.3, 0xFFB04A, 0.35);
+        break; }
       case "sign":
         B(0.1, 1.0, 0.1, 0x5A4632, 0, 0, 0); B(0.7, 0.4, 0.1, c || 0x8E6A45, 0, 1.0, 0, 0, (i, j) => (j === 1 && i > 0 && i < 6) ? 0xF4F0E4 : (c || 0x8E6A45)); break;
       case "well":
@@ -529,15 +586,88 @@
         B(0.3, 0.6, 0.3, 0xA8A498, 0, 0, 0); B(0.5, 0.1, 0.5, 0xA8A498, 0, 0.6, 0); B(0.3, 0.2, 0.3, 0xFFE6A8, 0, 0.7, 0, F_GLOW); B(0.5, 0.1, 0.5, 0xA8A498, 0, 0.9, 0); B.light(0, 0.8, 0, 0xFFB060, 0.5); break;
       case "streetlamp":
         B(0.1, 2.0, 0.1, 0x2E3238, 0, 0, 0); B(0.3, 0.1, 0.3, 0x2E3238, 0, 0, 0); B(0.3, 0.3, 0.3, 0xFFE6A8, 0, 2.0, 0, F_GLOW); B(0.4, 0.1, 0.4, 0x2E3238, 0, 2.3, 0); B.light(0, 2.0, 0, 0xFFB060, 0.6); break;
-      case "tree": {
-        const s = o.s || 1; B(0.2 * s, 0.8 * s, 0.2 * s, 0x6A4A30, 0, 0, 0);
-        for (let i = 0; i < 18; i++) { const a = hashI(i, 7, o.seed || 1) * 6.28, d = hashI(i, 8, o.seed || 1) * 0.4 * s; B(0.3, 0.3, 0.3, pick(o.leaf || [0x5E9A4E, 0x4E8A44, 0x7AB05E, 0x6EA858], i), Math.cos(a) * d, 0.7 * s + hashI(i, 9, o.seed || 1) * 0.6 * s, Math.sin(a) * d); }
+      case "tree": {   // 樹（v3.30）：真實公尺（除以 o.k）。kind：broad 闊葉（預設）、conifer 針葉、birch 白樺、cherry 櫻花、maple 楓樹；沒指定就照 seed 混闊葉、針葉、白樺
+        const K = o.k || 1, S = v => Math.round(v / K * 1000) / 1000, sd = o.seed || 1, sc = o.s || 1;
+        const vx = (x, y, z, c) => B(S(0.1), S(0.1), S(0.1), c, S(x), S(y), S(z));
+        const kind = o.kind || ["broad", "broad", "conifer", "broad", "birch", "broad", "broad", "conifer"][sd % 8];
+        const LEAF = { broad: [0x4E8A3E, 0x5E9A48, 0x6EAA52, 0x7DB85C], conifer: [0x2E6A44, 0x3A7A4E, 0x46885A, 0x528E5E], birch: [0x7AA84E, 0x8AB85A, 0x9AC466, 0x6E9A44], cherry: [0xF2B5C9, 0xF8C8D8, 0xE8A0B8, 0xFFDDE8], maple: [0xD8642A, 0xE8823A, 0xC8502A, 0xF0A04A] }[kind] || o.leaf;
+        const trunkC = kind === "birch" ? 0xE8E4DA : 0x6A4A30, th = (kind === "conifer" ? 1.0 : 2.0) * sc;
+        for (let y = 0; y < th + 0.6; y += 0.1) { const w = y < 0.2 ? 0.4 : 0.2 + (kind === "conifer" ? 0 : 0.1); B(S(w), S(0.1), S(w), kind === "birch" && hashI(Math.round(y * 10), 1, sd) < 0.25 ? 0x3A3A3A : (y < 0.2 ? mix(trunkC, 0x000000, 0.15) : trunkC), 0, S(y), 0); }
+        if (kind === "conifer") {   // 一層一層的圓錐
+          const H = 3.6 * sc;
+          for (let y = 0.8; y < 0.8 + H; y += 0.1) {
+            const t = (y - 0.8) / H, layer = ((y - 0.8) / 0.7) % 1, r = (1.3 * (1 - t) + 0.15) * (0.75 + 0.25 * (1 - layer)) * sc, m = Math.ceil(r / 0.1);
+            for (let i = -m; i <= m; i++) for (let k = -m; k <= m; k++) { const d = Math.hypot(i, k) * 0.1; if (d > r || d < r - 0.25) continue; const h = hashI(i * 7 + k, Math.round(y * 10), sd); vx(i * 0.1, y, k * 0.1, LEAF[(layer > 0.7 ? 0 : t > 0.6 ? 3 : 1) + (h < 0.3 ? 1 : 0) & 3]); }
+          }
+          vx(0, 0.8 + H, 0, LEAF[3]);
+          break;
+        }
+        // 闊葉：幾個大小不一的球疊成一團，表面凹凸，上亮下暗；枝幹從樹幹分出去
+        const cy = th + 1.1 * sc, rot = hashI(sd, 1, 2) * 6.28, cs = Math.cos(rot), sn = Math.sin(rot);
+        const blobs = [[0, cy, 0, 1.05], [0.85, cy - 0.3, 0.3, 0.75], [-0.8, cy - 0.15, -0.35, 0.8], [0.15, cy + 0.75, -0.15, 0.7], [-0.35, cy - 0.35, 0.8, 0.65], [0.45, cy + 0.25, -0.75, 0.65]]
+          .map(([x, y, z, r], bi) => [(x * cs - z * sn) * sc, y, (x * sn + z * cs) * sc, r * sc * (0.85 + 0.3 * hashI(bi, 7, sd))]);
+        for (const [bx, , bz] of blobs.slice(1, 3)) for (let t = 0; t < 1; t += 0.12) vx(bx * t, th + t * 0.8, bz * t, trunkC);
+        const lo = cy - 1.3 * sc, hi = cy + 1.6 * sc, mR = Math.ceil(1.9 * sc / 0.1);
+        for (let i = -mR; i <= mR; i++) for (let k = -mR; k <= mR; k++) for (let y = lo; y < hi; y += 0.1) {
+          const x = i * 0.1, z = k * 0.1;
+          let dmin = 9, nz = -1;
+          for (const [bx, by, bz, r] of blobs) { const d = Math.hypot(x - bx, (y - by) * 1.15, z - bz) - r; if (d < dmin) dmin = d; }
+          if (dmin > 0.15 || dmin < -0.45) continue;
+          nz = 0.9 + 0.2 * vnoise(i + 50, k + Math.round(y * 10) * 3, 3, sd);
+          if (dmin > (nz - 1) * 1.2 || dmin < (nz - 1) * 1.2 - 0.25) continue;   // 表面凹凸：只留外殼兩格
+          const h = hashI(i * 31 + k, Math.round(y * 10), sd), t = (y - lo) / (hi - lo);
+          if (h < 0.08) continue;   // 零星的空隙
+          const clump = vnoise(i * 2 + 7, k * 2 + Math.round(y * 20), 4, sd + 9);   // 一叢一叢的亮暗
+          vx(x, y, z, LEAF[Math.max(0, Math.min(3, Math.floor(t * 2.4 + clump * 1.6 + h * 0.6 - 0.4)))]);
+        }
+        if (kind === "cherry") for (let i = 0; i < 10; i++) vx((hashI(i, 1, sd) - 0.5) * 2.4, 0, (hashI(i, 2, sd) - 0.5) * 2.4, 0xF8C8D8);   // 落在地上的花瓣
         break; }
-      case "bush": for (let i = 0; i < 8; i++) B(0.2, 0.2, 0.2, pick([0x5E9A4E, 0x4E8A44, 0x7AB05E], i), (i % 4) * 0.15 - 0.2, Math.floor(i / 4) * 0.15, (i % 2) * 0.15 - 0.05); break;
+      case "bush": {   // 灌木（v3.30）：一團不規則的葉子，上亮下暗，偶爾開小花（真實公尺，除以 o.k）
+        const K = o.k || 1, S = v => Math.round(v / K * 1000) / 1000, sd = o.seed || 3;
+        const LEAF = [0x447A3C, 0x4E8A44, 0x5E9A4E, 0x6EAA58];
+        for (let i = -5; i <= 5; i++) for (let k = -4; k <= 4; k++) for (let j = 0; j < 8; j++) {
+          const x = i * 0.1, z = k * 0.1, y = j * 0.1, d = Math.hypot(x / 0.55, (y - 0.3) / 0.45, z / 0.42) + 0.25 * vnoise(i + 9, k * 3 + j * 7, 2, sd);
+          if (d > 1.1 || d < 0.75) continue;
+          const h = hashI(i * 13 + k, j, sd);
+          B(S(0.1), S(0.1), S(0.1), h > 0.97 && j > 3 ? pick([0xF07A9A, 0xFFFFFF, 0xF4D35E], i + k) : LEAF[Math.min(3, Math.floor(j / 2.4 + h * 0.8))], S(x), S(y), S(z));
+        }
+        break; }
       case "flowers": for (let i = 0; i < 10; i++) { const x = (i % 5) * 0.15 - 0.3, z = Math.floor(i / 5) * 0.2 - 0.1; B(0.1, 0.2, 0.1, 0x4E8A44, x, 0, z); B(0.1, 0.1, 0.1, pick([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8], i), x, 0.2, z); } break;
-      case "fountain":   // wk：池子放寬幾倍（池邊高度、中間的柱子不變）
-        B(1.6 * (o.wk || 1), 0.3, 1.6 * (o.wk || 1), 0xB8B0A0, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1) ? (j === 2 ? 0x5AA8C8 : null) : 0xB8B0A0);
-        B(0.3, 0.8, 0.3, 0xC8C0B0, 0, 0.3, 0); B(0.6, 0.1, 0.6, 0xC8C0B0, 0, 1.0, 0); B(0.2, 0.3, 0.2, 0x8AD8F0, 0, 1.1, 0, F_GLOW); break;
+      case "fountain": {   // 噴水池（v3.30）：圓形石池、池邊有寬的坐沿、中間兩層水盤和往下流的水。wk：池子放寬幾倍
+        // 都用真實公尺畫（除以 o.k，因為戶外會整件放大 k 倍）：池子直徑 3.2×wk、池邊高 0.6（town3d spotsOf 的座位照這個）
+        const K = o.k || 1, S = v => Math.round(v / K * 1000) / 1000, R = 1.6 * (o.wk || 1);
+        const st = 0xD8D0C0, st2 = 0xC4BCAC, st3 = 0xB0A898, wat = 0x4A98BC, wat2 = 0x8AD0EC, foam = 0xE8F4F8;
+        const vx = (x, y, z, c, f) => B(S(0.1), S(0.1), S(0.1), c, S(x), S(y), S(z), f || 0);
+        const n = Math.round(R / 0.1);
+        for (let i = -n; i < n; i++) for (let k = -n; k < n; k++) {
+          const x = (i + 0.5) * 0.1, z = (k + 0.5) * 0.1, r = Math.hypot(x, z);
+          if (r > R) continue;
+          if (r > R - 0.35) {   // 池邊：外側一圈深色，坐沿頂端淺色
+            for (let y = 0; y < 0.6; y += 0.1) vx(x, y, z, y < 0.1 ? st3 : r > R - 0.1 ? st2 : st, 0);
+            vx(x, 0.5, z, r > R - 0.12 || r < R - 0.3 ? st2 : mix(st, 0xFFFFFF, 0.25));
+          } else {
+            const h = hashI(i, k, 3), ring = Math.abs(r - 0.75) < 0.06 || Math.abs(r - 1.2 * (o.wk || 1)) < 0.05;
+            vx(x, 0.3, z, ring || h < 0.06 ? wat2 : h < 0.12 ? foam : wat, 0);
+            vx(x, 0, z, 0x6A8A98, 0);
+          }
+        }
+        // 中間的柱子和兩層水盤
+        for (let y = 0.4; y < 2.6; y += 0.1) { const w = y < 0.7 ? 0.5 : y < 1.6 ? 0.3 : 0.2; B(S(w), S(0.1), S(w), y > 1.0 && y < 1.2 ? st2 : st, 0, S(y), 0); }
+        const bowl = (yb, rb, rr) => {
+          const m = Math.round(rb / 0.1);
+          for (let i = -m; i < m; i++) for (let k = -m; k < m; k++) {
+            const x = (i + 0.5) * 0.1, z = (k + 0.5) * 0.1, r = Math.hypot(x, z); if (r > rb) continue;
+            vx(x, yb, z, r > rb - 0.12 ? st2 : st);
+            if (r > rb - 0.12) vx(x, yb + 0.1, z, st);
+            else vx(x, yb + 0.1, z, hashI(i, k, 9) < 0.15 ? wat2 : wat, F_GLOW);
+            // 從盤邊流下來的水：一條一條，不是整圈
+            if (r > rb - 0.12 && hashI(i, k, 5) < rr) for (let y = yb - 0.1; y > (yb > 1.5 ? 1.05 : 0.35); y -= 0.1) vx(x * 1.08, y, z * 1.08, (Math.round(y * 10) + i) % 3 ? wat2 : foam, F_GLOW);
+          }
+        };
+        bowl(1.0, 0.9, 0.22); bowl(1.8, 0.5, 0.3);
+        vx(0, 2.0, 0, st); vx(0, 2.1, 0, wat2, F_GLOW); vx(0, 2.2, 0, foam, F_GLOW); vx(0, 2.3, 0, wat2, F_GLOW);
+        B.light(0, S(1.2), 0, 0x8ADCFF, 0.35);
+        break; }
       case "water": B.paint(o.w || 2, o.d || 1.5, 0x3E7A9A, 0, 0, (i, j, k) => hashI(i, k, 3) < 0.12 ? 0x5AA8C8 : 0x3E7A9A, F_WATER); break;
       case "path": B.paint(o.w || 1, o.d || 3, o.c || 0xB8A888, 0, 0, (i, j, k) => (i + (k % 2)) % 3 === 0 ? mix(o.c || 0xB8A888, 0x000000, 0.12) : (o.c || 0xB8A888)); break;
       case "rocks":
@@ -747,30 +877,122 @@
       case "lanterns": { const n = o.n || 8, L = (n - 1) * 0.43; for (let i = 0; i < n; i++) B(0.2, 0.2, 0.2, o.c ? (i % 2 ? o.c : mix(o.c, 0xFFFFFF, 0.3)) : (i % 2 ? 0xFF7A4A : 0xFFB04A), -L / 2 + i * 0.43, (o.y || 2.4) - (i % 2) * 0.1, 0, F_GLOW); if (o.n) B.light(0, (o.y || 2.4) - 0.2, 0, o.c || 0xFF9A4A, 0.5); break; }
       case "platform": B(o.w || 3, 0.4, o.d || 1.2, 0xA8A498, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => k === nk - 1 ? 0xF4D35E : 0xA8A498); break;
       case "rails": for (const z of [-0.25, 0.25]) B(o.w || 3, 0.1, 0.1, 0x6A6E78, 0, 0.1, z); for (let i = 0; i < 8; i++) B(0.2, 0.1, 0.8, 0x6A4A30, -1.4 + i * 0.4, 0, 0); break;
-      case "clocktower": if (o.big) {   // 鐘塔廣場正中間的大鐘塔（真實大小，約 15 公尺高）
-        B(4.4, 0.3, 4.4, 0xB8B0A2, 0, 0, 0); B(3.8, 0.3, 3.8, 0xC8C0B0, 0, 0.3, 0);
-        B(3.0, 9.0, 3.0, 0xD8C8A5, 0, 0.6, 0, 0, (i, j, k, ni, nj, nk) => (j % 6 === 0) ? 0xC4B492 : ((i === 0 || i === ni - 1) && (k === 0 || k === nk - 1)) ? 0xB8A888 : 0xD8C8A5);
-        for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {   // 每面一扇門／窗
-          const ax = dx ? 0.1 : 0.8, az = dz ? 0.1 : 0.8;
-          B(ax, 2.1, az, 0x5A3A26, dx * 1.5, 0.6, dz * 1.5); B(dx ? 0.1 : 0.5, 1.0, dz ? 0.1 : 0.5, 0xF4D8A0, dx * 1.5, 4.6, dz * 1.5, F_WIN);
-          B(dx ? 0.1 : 1.4, 1.4, dz ? 0.1 : 1.4, 0xF4F0E4, dx * 1.65, 10.0, dz * 1.65, F_GLOW);   // 鐘面
-          B(dx ? 0.12 : 0.1, 0.6, dz ? 0.12 : 0.1, 0x2A2A2A, dx * 1.72, 10.7, dz * 1.72); B(dx ? 0.12 : 0.45, 0.1, dz ? 0.12 : 0.45, 0x2A2A2A, dx * 1.72 + (dz ? 0.18 : 0), 10.7, dz * 1.72 + (dx ? 0.18 : 0));
-        }
-        B(3.4, 0.3, 3.4, 0x8E6A45, 0, 9.6, 0); B(3.2, 2.2, 3.2, 0xD0C0A0, 0, 9.6, 0); B(3.5, 0.3, 3.5, 0x8E6A45, 0, 11.8, 0);
-        B(2.6, 1.6, 2.6, 0xC8B898, 0, 12.1, 0, 0, (i, j, k, ni, nj, nk) => ((i % 5 === 0 || k % 5 === 0) || j === nj - 1) ? 0xC8B898 : null);   // 鐘樓（開口）
-        B(0.6, 0.6, 0.6, 0xC8A040, 0, 12.6, 0);
-        for (let s2 = 0; s2 < 6; s2++) { const w = 3.0 - s2 * 0.5; B(w, 0.5, w, s2 % 2 ? 0x3E6A5A : 0x4A7A68, 0, 13.7 + s2 * 0.5, 0); }
-        B(0.1, 0.8, 0.1, 0xC8A040, 0, 16.7, 0);
+      case "clocktower": if (o.big) {   // 鐘塔廣場的大鐘塔（v3.30，k 1.25 後約 17 公尺高）：三層台階、粗石基座和拱門、隅石塔身、圓鐘面、鐘樓拱窗裡有鐘、銅綠尖頂和風向雞
+        const ST = 0xD8C8A5, ST2 = 0xC4B492, ST3 = 0xB0A07E, DARK = 0x6A5A46, GOLD = 0xD8B04A, COP = 0x4A8A74, COP2 = 0x3A7462, COPL = 0x6AA88E;
+        const vx = (x, y, z, c, f) => B(0.1, 0.1, 0.1, c, x, y, z, f || 0);
+        const FACES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+        const onFace = (dx, dz, off, u, y, c, f) => dz ? vx(u, y, dz * off, c, f) : vx(dx * off, y, u, c, f);
+        // 台階
+        B(4.4, 0.15, 4.4, ST3, 0, 0, 0); B(4.0, 0.15, 4.0, ST2, 0, 0.15, 0); B(3.6, 0.15, 3.6, ST, 0, 0.3, 0);
+        // 基座：粗石（一層一層錯縫），每面一個拱門或拱窗
+        B(3.2, 3.2, 3.2, ST2, 0, 0.45, 0, 0, (i, j, k, ni, nj, nk) => { const edge = i === 0 || k === 0 || i === ni - 1 || k === nk - 1; if (!edge) return null; const u = (i === 0 || i === ni - 1) ? k : i; return (j % 4 === 3) || ((u + (Math.floor(j / 4) % 2) * 3) % 6 === 0) ? ST3 : ST2; });
+        FACES.forEach(([dx, dz], fi) => {
+          const door = fi < 2, w = door ? 0.8 : 0.6, top = door ? 2.4 : 2.6, bot = door ? 0.45 : 1.4;
+          for (let u = -w - 0.2; u <= w + 0.2 + 1e-6; u += 0.1) for (let y = bot; y < top + w + 0.25; y += 0.1) {
+            const au = Math.abs(u), inArch = au <= w + 1e-6 && (y < top || Math.hypot(u, y - top) < w);
+            const rim = !inArch && (y >= top ? Math.hypot(u, y - top) < w + 0.2 : au < w + 0.2);
+            const uu = Math.round(u * 10) / 10, yy = Math.round(y * 10) / 10;
+            if (inArch) onFace(dx, dz, 1.6, uu, yy, door ? 0x4A3020 : 0xF4D8A0, door ? 0 : F_WIN);
+            else if (rim) onFace(dx, dz, 1.65, uu, yy, ST, 0);
+          }
+          if (door) { for (let u = -0.9; u <= 0.9; u += 0.1) onFace(dx, dz, 1.75, Math.round(u * 10) / 10, 0.45, ST, 0); onFace(dx, dz, 1.6, 0.4, 1.3, GOLD, 0); }
+        });
+        B(3.4, 0.2, 3.4, ST, 0, 3.65, 0);   // 基座的腰線
+        // 塔身：四角隅石（一塊亮一塊暗、長短交錯），中間兩排細長拱窗
+        B(2.8, 5.6, 2.8, ST, 0, 3.85, 0, 0, (i, j, k, ni, nj, nk) => {
+          const ci = i === 0 || i === ni - 1, ck = k === 0 || k === nk - 1; if (!ci && !ck) return null;
+          const u = ci ? k : i, n = ci ? nk : ni, fromC = Math.min(u, n - 1 - u), band = Math.floor(j / 3) % 2;
+          if (fromC < (band ? 3 : 2)) return band ? 0xE8DCC0 : ST2;
+          if (j === 26) return ST2;
+          return (j % 3 === 0 && hashI(u, j, 3) < 0.3) ? mix(ST, 0x000000, 0.05) : ST;
+        });
+        FACES.forEach(([dx, dz]) => { for (const [b0, t0] of [[4.6, 5.8], [7.1, 8.3]]) for (let u = -0.2; u <= 0.2 + 1e-6; u += 0.1) for (let y = b0; y < t0 + 0.25; y += 0.1) { const yy = Math.round(y * 10) / 10, uu = Math.round(u * 10) / 10; if (y >= t0 && Math.hypot(uu, yy - t0) > 0.25) continue; onFace(dx, dz, 1.4, uu, yy, 0x3A4A5A, F_WIN); } for (let u = -0.3; u <= 0.3 + 1e-6; u += 0.1) { onFace(dx, dz, 1.45, Math.round(u * 10) / 10, 4.5, ST2, 0); onFace(dx, dz, 1.45, Math.round(u * 10) / 10, 7.0, ST2, 0); } });
+        // 鐘的那一層：上下兩道出挑的簷口，四面圓鐘
+        B(3.3, 0.2, 3.3, ST2, 0, 9.45, 0); B(3.5, 0.15, 3.5, ST, 0, 9.65, 0);
+        B(3.1, 2.1, 3.1, 0xE0D2B0, 0, 9.8, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? ((i % 6 === 0 || k % 6 === 0) ? ST2 : 0xE0D2B0) : null);
+        FACES.forEach(([dx, dz]) => {
+          const cy = 10.85, R = 0.8;
+          for (let u = -R - 0.1; u <= R + 0.1 + 1e-6; u += 0.1) for (let y = cy - R - 0.1; y <= cy + R + 0.1 + 1e-6; y += 0.1) {
+            const uu = Math.round(u * 10) / 10, yy = Math.round(y * 100) / 100, d = Math.hypot(uu, yy - cy); if (d > R + 0.1) continue;
+            const a = Math.atan2(yy - cy, uu), tick = d > R - 0.22 && d < R - 0.05 && Math.abs(Math.sin(a * 6)) < 0.18;
+            onFace(dx, dz, 1.6, uu, yy, d > R - 0.05 ? GOLD : tick ? 0x2A2420 : 0xF6F0DE, d > R - 0.05 ? 0 : F_GLOW);
+          }
+          for (let t = 0; t <= 0.45; t += 0.1) onFace(dx, dz, 1.68, Math.round(-t * 0.7 * 10) / 10, Math.round((cy + t * 0.7) * 10) / 10, 0x1A1A1A, 0);   // 時針（十點）
+          for (let t = 0; t <= 0.65; t += 0.1) onFace(dx, dz, 1.68, Math.round(t * 0.55 * 10) / 10, Math.round((cy + t * 0.85) * 10) / 10, 0x1A1A1A, 0);  // 分針
+          onFace(dx, dz, 1.7, 0, Math.round(cy * 10) / 10, GOLD, 0);
+        });
+        B(3.6, 0.2, 3.6, ST2, 0, 11.9, 0); B(3.4, 0.1, 3.4, ST, 0, 12.1, 0);
+        for (const [sx, sz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { B(0.3, 0.5, 0.3, ST2, sx, 12.1, sz); B(0.1, 0.3, 0.1, GOLD, sx, 12.6, sz); }   // 角上的小尖塔
+        // 鐘樓：四根角柱、每面一個拱窗、欄杆，中間吊一口鐘
+        for (const [sx, sz] of [[-1.15, -1.15], [1.15, -1.15], [-1.15, 1.15], [1.15, 1.15]]) B(0.5, 1.7, 0.5, ST, sx, 12.2, sz, 0, (i, j) => j % 4 === 0 ? ST2 : ST);
+        FACES.forEach(([dx, dz]) => { for (let u = -0.9; u <= 0.9 + 1e-6; u += 0.1) { const uu = Math.round(u * 10) / 10; onFace(dx, dz, 1.3, uu, 12.2, ST2, 0); if (Math.round(u * 10) % 2 === 0) onFace(dx, dz, 1.3, uu, 12.3, ST, 0); onFace(dx, dz, 1.3, uu, 12.4, ST2, 0); if (Math.hypot(uu, 0) > 0.5) for (let y = 13.3; y < 13.9; y += 0.1) { const yy = Math.round(y * 10) / 10; if (Math.hypot(uu, yy - 13.2) > 0.75) onFace(dx, dz, 1.3, uu, yy, ST, 0); } } });
+        for (let y = 12.6; y < 13.4; y += 0.1) { const r = 0.15 + (y - 12.6) * 0.0; const w = y < 12.8 ? 0.6 : y < 13.1 ? 0.5 : 0.4; B(w, 0.1, w, GOLD, 0, y, 0); }
+        B(0.1, 0.3, 0.1, 0x3A3A3E, 0, 13.4, 0); B(0.2, 0.1, 0.2, mix(GOLD, 0x000000, 0.2), 0, 12.5, 0);
+        B(3.0, 0.2, 3.0, ST2, 0, 13.9, 0);
+        // 尖頂：銅綠的四角錐，四面各一個小老虎窗，頂上金色尖和風向雞
+        for (let l = 0; l < 30; l++) { const w = 3.2 - l * 0.1, y = 14.1 + l * 0.1; if (w < 0.2) break; B(w, 0.1, w, l % 4 === 0 ? COP2 : COP, 0, y, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? ((i + k + l) % 5 === 0 ? COPL : (l % 4 === 0 ? COP2 : COP)) : null); }
+        FACES.forEach(([dx, dz]) => { for (let u = -0.3; u <= 0.3 + 1e-6; u += 0.1) for (let y = 14.4; y < 15.2; y += 0.1) { const uu = Math.round(u * 10) / 10, yy = Math.round(y * 10) / 10; const roofTop = 15.2 - Math.abs(uu) * 1.5; if (yy > roofTop) continue; const edge = Math.abs(uu) > 0.25 || yy > roofTop - 0.15; onFace(dx, dz, 1.35, uu, yy, edge ? COP2 : 0xF4D8A0, edge ? 0 : F_WIN); } });
+        B(0.1, 0.9, 0.1, GOLD, 0, 17.0, 0); B(0.3, 0.1, 0.3, GOLD, 0, 17.3, 0);
+        B(0.5, 0.1, 0.1, 0x2A2A2E, 0, 17.8, 0); B(0.1, 0.1, 0.5, 0x2A2A2E, 0, 17.8, 0); B(0.3, 0.2, 0.1, 0x2A2A2E, 0.05, 17.95, 0);   // 風向雞
+        B.light(0, 10.8, 1.9, 0xFFF0C0, 0.4);
         break;
       } B(1.2, 2.4, 1.2, 0xC8B898, 0, 0, 0, 0, (i, j, k) => (j % 3 === 0) ? 0xB8A888 : 0xC8B898); B(0.6, 0.6, 0.1, 0xF4F0E4, 0, 1.6, 0.6, F_GLOW); B(0.1, 0.3, 0.1, 0x2A2A2A, 0, 1.8, 0.65); break;
-      case "hydrant": B(0.2, 0.4, 0.2, 0xD8402A, 0, 0, 0); B(0.3, 0.1, 0.1, 0xD8402A, 0, 0.25, 0); break;
-      case "trash": B(0.3, 0.5, 0.3, 0x4A6E5A, 0, 0, 0); B(0.4, 0.1, 0.4, 0x3A5A4A, 0, 0.5, 0); break;
-      case "machine":   // 機械市集的機器
-        B(0.8, 1.0, 0.6, 0x5A6A7A, 0, 0, 0, 0, (i, j) => (j === 5 && i % 2) ? 0xD8B04A : 0x5A6A7A); B(0.3, 0.3, 0.1, 0x22252C, -0.15, 0.6, 0.3); B(0.1, 0.1, 0.1, 0x8EEA3A, 0.2, 0.7, 0.3, F_GLOW);
-        B(0.1, 0.5, 0.1, 0x8A8A8A, 0.3, 1.0, -0.2); B(0.3, 0.1, 0.1, 0x8A8A8A, 0.2, 1.4, -0.2); break;
-      case "gears": for (let i = 0; i < 3; i++) B(0.3, 0.3, 0.1, 0xB8903A, -0.3 + i * 0.3, 1.0 + (i % 2) * 0.2, 0.05, 0, (a, b) => (a === 1 && b === 1) ? null : 0xB8903A); break;
+      case "hydrant": {   // 消防栓（v3.30）：真實大小 0.75 公尺，底座、圓身、兩側出水口、圓頂和頂上的螺帽
+        const rc = o.c || 0xC8302A, rd = mix(rc, 0x000000, 0.25), cap = 0xE0B04A;
+        B(0.4, 0.1, 0.4, rd, 0, 0, 0); B(0.3, 0.5, 0.3, rc, 0, 0.1, 0, 0, (i, j) => j === 3 ? rd : rc);
+        for (const sx of [-0.2, 0.2]) { B(0.1, 0.2, 0.2, rc, sx, 0.3, 0); B(0.1, 0.1, 0.1, cap, sx * 1.4, 0.35, 0); }
+        B(0.2, 0.1, 0.1, cap, 0, 0.35, 0.2);
+        B(0.4, 0.1, 0.4, rd, 0, 0.6, 0); B(0.2, 0.1, 0.2, cap, 0, 0.7, 0); B(0.1, 0.1, 0.1, rd, 0, 0.8, 0);
+        break; }
+      case "trash": {   // 公共垃圾桶（v3.30）：0.9 公尺，直條金屬桶身、上面一圈蓋子和投口、正面一條標示
+        const tc = o.c || 0x3E6A54, td = mix(tc, 0x000000, 0.25), tl = mix(tc, 0xFFFFFF, 0.15);
+        B(0.5, 0.1, 0.5, td, 0, 0, 0);
+        B(0.5, 0.7, 0.5, tc, 0, 0.1, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1) ? 0x2A2A2A : (j === 4 ? 0xE8E0C8 : (i + k) % 2 ? tc : tl));
+        B(0.6, 0.1, 0.6, td, 0, 0.8, 0); B(0.4, 0.1, 0.4, tc, 0, 0.9, 0, 0, (i, j, k) => (i === 1 || i === 2) && (k === 1 || k === 2) ? 0x1A1A1A : tc);
+        break; }
+      case "machine": {   // 機械市集的機器（v3.30）：鉚釘鐵櫃、側邊的大飛輪、壓力錶、管線、黃黑警示條、亮著的指示燈
+        const mc = 0x5A6A7A, md = mix(mc, 0x000000, 0.25), ml = mix(mc, 0xFFFFFF, 0.15);
+        B(1.0, 0.1, 0.8, 0x2E3238, 0, 0, 0);
+        B(0.9, 1.0, 0.7, mc, 0, 0.1, 0, 0, (i, j, k, ni, nj, nk) => j === 0 ? ((i + k) % 2 ? 0xE0B04A : 0x1A1A1A) : (j === nj - 1 ? ml : ((i === 0 || i === ni - 1) && j % 3 === 1) ? 0xB8BCC4 : (k === nk - 1 && i > 1 && i < 5 && j > 3 && j < 8 ? md : mc)));
+        // 正面的錶和燈
+        B(0.2, 0.2, 0.1, 0xF4F0E4, 0.2, 0.7, 0.35); B(0.1, 0.1, 0.1, 0xC0302A, 0.25, 0.75, 0.4);
+        B(0.1, 0.1, 0.1, 0x8EEA3A, 0.3, 0.45, 0.36, F_GLOW); B(0.1, 0.1, 0.1, 0xFFB04A, 0.15, 0.45, 0.36, F_GLOW);
+        // 側邊的飛輪
+        for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const d = Math.hypot(i, j); if (d > 4.4 || (d < 3.4 && d > 1.2 && (Math.abs(i) > 0.5 && Math.abs(j) > 0.5))) continue; B(0.1, 0.1, 0.1, d > 3.4 ? 0x3A3A3E : 0x6A6E78, 0.5, 0.6 + j * 0.1, i * 0.1); }
+        // 頂上的管子和煙囪
+        B(0.1, 0.5, 0.1, 0x8A8E96, -0.3, 1.1, -0.2); B(0.4, 0.1, 0.1, 0x8A8E96, -0.15, 1.5, -0.2); B(0.2, 0.3, 0.2, md, 0.1, 1.1, 0.1); B(0.3, 0.1, 0.3, 0x3A3A3E, 0.1, 1.4, 0.1);
+        B.light(0.2, 0.6, 0.6, 0x8EEA3A, 0.2);
+        break; }
+      case "gears": {   // 齒輪招牌（v3.30）：兩根柱子撐著木板，上面三顆有齒的齒輪咬在一起（黃銅、鐵、銅）
+        B(0.1, 2.2, 0.1, 0x3A3A3E, -0.85, 0, 0); B(0.1, 2.2, 0.1, 0x3A3A3E, 0.85, 0, 0);
+        B(1.8, 1.0, 0.1, 0x5A4632, 0, 1.2, -0.05, 0, (i, j) => (i === 0 || j === 0 || i === 17 || j === 9) ? 0x3A2E22 : (j % 3 === 0 ? 0x4E3C2A : 0x5A4632));
+        const gear = (cx, cy, r, teeth, col) => {
+          const m = Math.ceil(r / 0.1) + 1;
+          for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
+            const x = i * 0.1, y = j * 0.1, d = Math.hypot(x, y), a = Math.atan2(y, x), tooth = Math.cos(a * teeth) > 0.3;
+            const out = r + (tooth ? 0.08 : -0.02);
+            if (d > out || (d < r * 0.35 && d > 0.06)) continue;
+            B(0.1, 0.1, 0.1, d < 0.07 ? 0x2A2A2A : d > r - 0.05 ? mix(col, 0x000000, 0.15) : (Math.abs(Math.sin(a * 2)) < 0.25 && d < r - 0.05 ? mix(col, 0x000000, 0.25) : col), cx + x, cy + y, 0.05);
+          }
+        };
+        gear(-0.4, 1.7, 0.36, 8, 0xC8A040); gear(0.2, 1.55, 0.24, 6, 0x9AA0A8); gear(0.55, 1.85, 0.18, 5, 0xB8703A);
+        break; }
       case "awning": B(o.w || 1.6, 0.1, 0.6, c || 0xD8402A, 0, o.y || 2.0, 0.3, 0, i => i % 2 ? (c || 0xD8402A) : 0xF4F0E4); break;
-      case "bike": B(0.8, 0.1, 0.1, 0x3A6E9A, 0, 0.3, 0); B(0.1, 0.3, 0.3, 0x2A2A2A, -0.35, 0, 0); B(0.1, 0.3, 0.3, 0x2A2A2A, 0.35, 0, 0); B(0.2, 0.1, 0.1, 0x2A2A2A, -0.1, 0.5, 0); B(0.1, 0.2, 0.2, 0x2A2A2A, 0.3, 0.4, 0); break;
+      case "bike": {   // 腳踏車（v3.30）：側面看得出兩個輪子、三角車架、座墊、把手、前籃（c 車架色）
+        const fc = o.c || pick([0x3A6E9A, 0xC0503A, 0x4E8A5A, 0xE0B04A, 0xF4F0E4], o.seed || 0), tire = 0x2A2A2E, rim = 0xB8BCC4;
+        const vx = (x, y, cc) => B(0.1, 0.1, 0.1, cc, x, y, 0);
+        for (const cx of [-0.45, 0.45]) {
+          for (let a = 0; a < 32; a++) { const t = a / 32 * Math.PI * 2, x = cx + Math.cos(t) * 0.3, y = 0.3 + Math.sin(t) * 0.3; vx(Math.round(x * 10) / 10, Math.round(y * 10) / 10, tire); }
+          for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; vx(Math.round((cx + Math.cos(t) * 0.15) * 10) / 10, Math.round((0.3 + Math.sin(t) * 0.15) * 10) / 10, rim); }
+          vx(cx, 0.3, rim);
+        }
+        const line = (x0, y0, x1, y1, cc) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.07); for (let i = 0; i <= n; i++) vx(Math.round((x0 + (x1 - x0) * i / n) * 10) / 10, Math.round((y0 + (y1 - y0) * i / n) * 10) / 10, cc); };
+        line(-0.45, 0.3, -0.05, 0.3, fc); line(-0.05, 0.3, -0.15, 0.7, fc); line(-0.15, 0.6, 0.3, 0.6, fc); line(-0.05, 0.3, 0.3, 0.6, fc); line(0.3, 0.7, 0.45, 0.3, fc); line(-0.45, 0.3, -0.15, 0.6, fc);
+        B(0.3, 0.1, 0.2, 0x2A2A2A, -0.2, 0.8, 0); B(0.1, 0.1, 0.1, 0x5A5A5A, -0.15, 0.7, 0);   // 座墊
+        B(0.1, 0.2, 0.1, 0x5A5A5A, 0.3, 0.7, 0); B(0.1, 0.1, 0.5, 0x2A2A2A, 0.3, 0.9, 0);    // 把手
+        if (o.basket !== false && (o.seed || 0) % 2 === 0) B(0.3, 0.2, 0.3, 0xB8945A, 0.5, 0.7, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1 && j > 0) ? null : 0xB8945A);
+        B(0.1, 0.1, 0.1, 0xC8C8D0, -0.05, 0.2, 0.1);   // 踏板
+        break; }
       case "bunting": for (let i = 0; i < 10; i++) B(0.1, 0.2, 0.1, pick([0xF07A9A, 0xF4D35E, 0x4AC8E8, 0x8EEA3A], i), -1.4 + i * 0.3, 2.2, 0); break;
       case "mag": B(0.2, 0.3, 0.1, 0xC0603F, 0, 0, 0); break;
       /* ── 居民可以自己去用的東西（data/doings.js） ── */

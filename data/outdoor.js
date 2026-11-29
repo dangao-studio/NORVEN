@@ -121,7 +121,7 @@
     "諾文石造街區": [
       ["well", 0.5, 0.4, {}],
       ["planter", 0.5, 0.23, { len: 1.8, c: 0xA8A090, seed: 1 }], ["planter", 0.5, 0.58, { len: 1.8, c: 0xA8A090, seed: 4 }],
-      ["bench2", 0.24, 0.42, { c: 0x8C8478, rot: 90 }], ["bench2", 0.76, 0.42, { c: 0x8C8478, rot: -90 }],
+      ["bench2", 0.24, 0.42, { c: 0x8C8478, rot: 90, style: "stone" }], ["bench2", 0.76, 0.42, { c: 0x8C8478, rot: -90, style: "stone" }],
       ["stonelamp", 0.32, 0.18, {}], ["stonelamp", 0.68, 0.18, {}], ["stonelamp", 0.32, 0.66, {}], ["stonelamp", 0.68, 0.66, {}],
       ["tree", 0.08, 0.1, { seed: 3 }], ["tree", 0.92, 0.1, { seed: 6 }],
       ["planter", 0.3, 0.02, { len: 2.4, c: 0xA8A090, seed: 6 }], ["planter", 0.7, 0.02, { len: 2.4, c: 0xA8A090, seed: 7 }],
@@ -131,7 +131,7 @@
       ["birds", 0.42, 0.72, { n: 4, seed: 1 }], ["signpost", 0.06, 0.95, {}]
     ],
     "佩洛・塗鴉街": [
-      ["graffiti", 0.3, 0.0, {}], ["graffiti", 0.68, 0.0, {}], ["graffiti", 0.0, 0.48, { rot: 90 }],
+      ["graffiti", 0.3, 0.0, { seed: 0 }], ["graffiti", 0.68, 0.0, { seed: 1 }], ["graffiti", 0.0, 0.48, { rot: 90, seed: 3 }],
       ["crates", 0.08, 0.2, {}], ["boxes", 0.16, 0.3, {}],
       ["spray", 0.32, 0.14, {}], ["amp", 0.7, 0.16, {}],
       ["beanbag", 0.42, 0.46, { c: 0x8EEA3A }], ["beanbag", 0.58, 0.46, { c: 0xFF4AC8 }],
@@ -196,7 +196,7 @@
       ["neon", 0.08, 0.1, { c: 0xFF5AA8 }], ["neon", 0.92, 0.1, { c: 0x5AE8FF }],
       ["bench2", 0.32, 0.5, {}], ["bench2", 0.5, 0.5, {}], ["bench2", 0.68, 0.5, {}],
       ["bench2", 0.32, 0.66, {}], ["bench2", 0.5, 0.66, {}], ["bench2", 0.68, 0.66, {}],
-      ["graffiti", 0.0, 0.45, { rot: 90 }], ["vending", 0.95, 0.45, { rot: -90 }],
+      ["graffiti", 0.0, 0.45, { rot: 90, seed: 2 }], ["vending", 0.95, 0.45, { rot: -90 }],
       ["cart", 0.86, 0.84, { c: 0xE07AB0, seed: 5 }], ["trash", 0.95, 0.62, {}], ["cone", 0.2, 0.86, {}],
       ["streetlamp", 0.06, 0.88, {}], ["streetlamp", 0.94, 0.95, {}], ["manhole", 0.45, 0.86, {}]
     ],
