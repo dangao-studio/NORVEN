@@ -3180,7 +3180,7 @@
     const lum = c => ((c >> 16 & 255) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11) / 255;
     const mixc = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k).getHex();
     let o = {};
-    if (f === "E") o = { wall: dark ? th.wall : p.wall, wall3: mixc(dark ? th.wall : p.wall, 0xFFFFFF, 0.4), wain: lum(p.shutter || 0x4E8A8A) > 0.6 ? 0x7A5638 : p.shutter, trim: p.frame, frame: p.frame, winStyle: sd % 3 ? "square" : "arch", ceilStyle: sd % 2 ? "chandelier" : "dome" };
+    if (f === "E") o = { wall: dark ? th.wall : p.wall, wall3: mixc(dark ? th.wall : p.wall, 0xFFFFFF, 0.4), wain: lum(p.shutter || 0x4E8A8A) > 0.6 ? 0x7A5638 : p.shutter, trim: p.frame, frame: p.frame, winStyle: sd % 3 ? "square" : "arch", ceilStyle: "chandelier" };   // 碗型吊燈晚上太暗，歐式一律用燭台吊燈（v3.28.6）
     else if (f === "C") o = { wall: dark ? th.wall : 0xE8DCC4, wall3: 0xD8C8A8, wallPat: "panel", wain: 0x7A2A20, trim: 0x5A1E16, frame: 0x6A2418, cap: 0x8A2A1E, winStyle: "grid", ceilStyle: "lantern", lanternC: 0xF07850 };
     else if (f === "J") o = { wall: dark ? th.wall : 0xEEE6D6, wall3: 0xE0D4BC, wallPat: "panel", wain: p.wood || 0x4E3424, trim: 0x3A2418, frame: 0x3A2418, winStyle: "grid", ceilStyle: sd % 2 ? "lantern" : "flush", lanternC: 0xF8E4C0 };
     else if (f === "Y") o = { wall: dark ? th.wall : 0x6A6E78, wall3: 0x5A5E66, wallPat: "pin", wain: 0x3E424A, trim: 0x2A2C32, frame: 0x2A2C32, winStyle: "wide", ceilStyle: sd % 2 ? "industrial" : "bulbs" };
@@ -3240,6 +3240,8 @@
     P.local = (tx, tz) => { const dx = (tx - x) * 1.6, dz = (tz - z) * 1.6; return [dx * cs - dz * sn, dx * sn + dz * cs]; };
     return P;
   }
+  // 吊燈類的房間再挑高 1.2 公尺（至少 4.4），燈身頂端停在 4.0 公尺，比天花板低一點點（v3.28.5）
+  const CEIL_HANG = { add: 1.2, min: 4.4, lampTop: 4.0 };
   function buildRoom(id) {
     const g = RM.group;
     while (g.children.length) g.remove(g.children[0]);
@@ -3253,6 +3255,13 @@
     th.noNudge = !!ov;   // 玩家自己擺過的房間不要幫他挪
     th.pendant = !th.dark;   // 天花板主燈（樣式照風格）；陰暗的房間不開主燈，只靠小燈
     th.ceil = Math.max(3.2, (th.ceil || 2.6) + 0.6);   // 挑高：居民放大 1.3 倍（約 2.1 公尺），吊燈不能比頭低
+    // 吊燈類的房間再挑高（吸頂燈、沒開主燈的房間維持）
+    if (N.voxRoom.ceilStyleOf(th) === "dome") th.ceilStyle = "chandelier";   // 沒指定風格、亂數抽到碗型的也換掉
+    if (th.pendant && N.voxRoom.isHanging(N.voxRoom.ceilStyleOf(th))) {
+      const CV = CEIL_HANG;
+      th.ceil = Math.max(CV.min, th.ceil + CV.add);
+      th.lampDrop = Math.max(0, th.ceil - CV.lampTop);   // 燈往下垂一點，吊桿接到天花板
+    }
     const ceil = th.ceil, area = W * D;
     th.pends = th.pends || (area < 44 ? [[th.lampX != null ? th.lampX : 0, th.lampZ != null ? th.lampZ : -0.1]]
       : area < 75 ? [[-W / 4, -0.1], [W / 4, -0.1]]
@@ -3260,7 +3269,7 @@
     RM.ceilLights.forEach((L, i) => {
       const p0 = th.pends[i];
       L.userData.on = !!p0; if (!p0) return;
-      L.position.set(p0[0], ceil - 0.68, p0[1]); L.distance = Math.max(W, D) * 1.25;
+      L.position.set(p0[0], ceil - 0.68 - (th.lampDrop || 0), p0[1]); L.distance = Math.max(W, D) * 1.25;
       L.userData.share = 1.25 / Math.sqrt(th.pends.length);
     });
     const place = (u, v) => [-W / 2 + 0.35 + u * (W - 0.7), -D / 2 + 0.1 + v * (D - 0.5)];
@@ -3462,7 +3471,8 @@
   function fitRoomCam() {
     if (!RM.host) return;
     const w = RM.host.clientWidth || 300, h = RM.host.clientHeight || 260, asp = w / h;
-    const size = (RM.W + RM.D) * 0.74;
+    const tall = Math.max(0, ((RM.theme && RM.theme.ceil) || 3.2) - 3.2);   // 挑高的房間：畫面多留一點，後牆頂才不會被切掉
+    const size = (RM.W + RM.D) * 0.74 + tall * 1.1;
     let vh = size, vw = size * asp;
     if (vw < size * 1.3) { vw = size * 1.3; vh = vw / asp; }
     const c = RM.camera; c.left = -vw / 2; c.right = vw / 2; c.top = vh / 2; c.bottom = -vh / 2; c.updateProjectionMatrix();
@@ -3612,7 +3622,7 @@
     if (st) tg.lerp(new T.Vector3(st.c.x, 0, st.c.z), Math.min(1, dt * 3));
     else if (want) { const k = Math.max(0, (RM.camera.zoom - 1) / RM.camera.zoom); tg.lerp(new T.Vector3(want.x * k, 0, want.z * k), 0.08); }
     else { const k = Math.max(0, (RM.camera.zoom - 1) / RM.camera.zoom); tg.lerp(new T.Vector3(tg.x * k, 0, tg.z * k), 0.06); }
-    const ly = 0.55 + 0.3 * RM.stK;
+    const ly = 0.55 + 0.3 * RM.stK + Math.max(0, ((RM.theme && RM.theme.ceil) || 3.2) - 3.2) * 0.35 * (1 - RM.stK);
     RM.camera.position.set(tg.x + Math.sin(a) * Math.cos(e) * d, ly + Math.sin(e) * d, tg.z + Math.cos(a) * Math.cos(e) * d);
     RM.camera.lookAt(tg.x, ly, tg.z);
   }
