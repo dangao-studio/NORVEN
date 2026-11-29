@@ -780,13 +780,44 @@
     Y: { pals: [11, 12, 2, 6], kinds: ["blocks", "circles", "moon", "sea"] }
   };
   
+  // 顏色 ↔ HSL（0～1）
+  const toHSL = c => { const r = (c >> 16 & 255) / 255, g = (c >> 8 & 255) / 255, b = (c & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h / 6, s, l]; };
+  const fromHSL = (h, s, l) => { const k = n => (n + h * 12) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return (Math.round(f(0) * 255) << 16) | (Math.round(f(8) * 255) << 8) | Math.round(f(4) * 255); };
+  const hueD = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
+  /* 讓畫、掛毯、層板上的顏色跟壁紙搭：色相往壁紙（或它的對比色）靠一點、彩度跟著壁紙收、整體混一點牆色 */
+  function harmonize(pal, th) {
+    const [hw, sw] = toHSL(th.wall || 0xE8D3B4), trim = th.trim || 0x5A3B26;
+    return pal.map(c => {
+      let [h, s, l] = toHSL(c);
+      const tgt = hueD(h, hw) <= hueD(h, (hw + 0.5) % 1) ? hw : (hw + 0.5) % 1;   // 靠近壁紙色相，或對比色
+      let dh = tgt - h; if (dh > 0.5) dh -= 1; if (dh < -0.5) dh += 1;
+      h = (h + dh * 0.35 + 1) % 1;
+      s = Math.min(s, 0.25 + sw * 1.1) * 0.9;
+      let o = fromHSL(h, s, l);
+      o = mix(o, th.wall || 0xE8D3B4, 0.18);
+      if (l < 0.3) o = mix(o, trim, 0.3);
+      return o;
+    });
+  }
+  // 發光的東西（霓虹、螢幕）：選色相最接近壁紙或它對比色的那個
+  function neonFor(th, list) {
+    const [hw] = toHSL(th.wall || 0xE8D3B4), d = c => { const [h] = toHSL(c); return Math.min(hueD(h, hw), hueD(h, (hw + 0.5) % 1)); };
+    return list.slice().sort((a, b) => d(a) - d(b))[0];
+  }
   function decoState(th) {
     if (th._deco) return th._deco;
     const sd = th.seed || 7, sh = (arr, k) => arr.map((v, i) => [hashI(sd, i, k), v]).sort((p, q) => p[0] - q[0]).map(q => q[1]);
-    const st = th.style || "E";
-    const frames = st === "Y" ? [0x3A3E46, 0x1E2026, 0x8A8E96, 0x5A4A6A, 0x2E4A4A] : st === "C" ? [0x7A2A20, 0x3A2418, 0xC89A4A, 0x1E1A18, 0x8A6A4A] : st === "J" ? [0x3A2418, 0x8A6A4A, 0x1E1A18, 0xC8B090, 0x5A3A2A] : [0xC89A4A, 0x4A3020, 0x1E1A18, 0xB89A78, 0xE8E0D0];
+    const st = th.style || "E", wall = th.wall || 0xE8D3B4, [hw] = toHSL(wall);
     const AS = ART_BY_STYLE[st] || ART_BY_STYLE.E;
-    return th._deco = { used: new Set(), pals: sh(AS.pals, 1), kinds: sh(AS.kinds, 2), frames: sh(frames, 3), sizes: sh([[9, 6], [12, 8], [7, 10], [15, 9], [8, 8], [6, 5], [10, 13]], 4), art: 0 };
+    // 配色：先挑跟壁紙色相相近（同色系）或對比的，再洗牌
+    const score = i => { const [h, s] = toHSL(ART_PAL[i][0]), d = Math.min(hueD(h, hw), hueD(h, (hw + 0.5) % 1)); return s < 0.12 ? 0.05 : d; };
+    const good = AS.pals.slice().sort((a, b) => score(a) - score(b)).slice(0, Math.max(3, AS.pals.length - 2));
+    const pals = sh(good, 1).map(i => harmonize(ART_PAL[i], th));
+    // 畫框：用房間本身的飾條、護牆板、壁紙深色，歐式多一個金框
+    const cand = [th.trim || 0x5A3B26, th.wain || 0x82593A, mix(wall, 0x000000, 0.5), th.frame || 0xF4EEE2, st === "E" ? 0xC89A4A : st === "Y" ? 0x3A3E46 : 0x2A2420, mix(th.trim || 0x5A3B26, wall, 0.4)];
+    const frames = [];
+    for (const c of cand) if (frames.every(f => Math.abs((f >> 16 & 255) - (c >> 16 & 255)) + Math.abs((f >> 8 & 255) - (c >> 8 & 255)) + Math.abs((f & 255) - (c & 255)) > 60)) frames.push(c);
+    return th._deco = { used: new Set(), pals, kinds: sh(AS.kinds, 2), frames: sh(frames, 3), sizes: sh([[9, 6], [12, 8], [7, 10], [15, 9], [8, 8], [6, 5], [10, 13]], 4), art: 0 };
   }
   // 一幅畫：set(i, j, d, 顏色) 以左下角為原點
   function drawArt(set, pw, ph, kind, pal, fr, k) {
@@ -841,14 +872,14 @@
       }
       for (let i = -2; i <= ww + 1; i++) put(w, u0 + i, yb - 2, 0, th.frame || 0xF4EEE2);
     } else if (it === "shelf") {   // 短層板：一組書、一個罐子、一盆小植物
-      const len = 14, u0 = at(len), yb = y0 + 1, pal = ART_PAL[ds.pals[ds.pals.length - 1]];
+      const len = 14, u0 = at(len), yb = y0 + 1, pal = ds.pals[ds.pals.length - 1];
       for (let i = 0; i < len; i++) { put(w, u0 + i, yb, 0, wood); put(w, u0 + i, yb, 1, wood); put(w, u0 + i, yb, 2, mix(wood, 0x000000, 0.15)); }
       put(w, u0 + 1, yb - 1, 0, mix(wood, 0, 0.25)); put(w, u0 + len - 2, yb - 1, 0, mix(wood, 0, 0.25));
       for (let i = 0; i < 5; i++) for (let j = 1; j <= (i === 2 ? 4 : 3); j++) { put(w, u0 + 2 + i, yb + j, 0, i % 2 ? pal[1] : pal[3]); put(w, u0 + 2 + i, yb + j, 1, i % 2 ? pal[1] : pal[3]); }
       for (let j = 1; j <= 2; j++) { put(w, u0 + 8, yb + j, 1, 0xE8E0D0); put(w, u0 + 9, yb + j, 1, 0xE8E0D0); }
       put(w, u0 + 11, yb + 1, 1, 0xA85A3A); put(w, u0 + 11, yb + 2, 1, 0x5A8A48); put(w, u0 + 10, yb + 3, 1, 0x6A9A50); put(w, u0 + 12, yb + 3, 1, 0x6A9A50); put(w, u0 + 11, yb + 3, 2, 0x5A8A48);
     } else if (it === "tapestry") {   // 掛毯：一根桿子、兩色寬條紋、底下流蘇
-      const tw = 7, th2 = Math.min(bh + 2, 10), u0 = at(tw), top = y1 + 1, pal = ART_PAL[ds.pals[ds.pals.length - 2]];
+      const tw = 7, th2 = Math.min(bh + 2, 10), u0 = at(tw), top = y1 + 1, pal = ds.pals[Math.max(0, ds.pals.length - 2)];
       for (let i = -1; i <= tw; i++) put(w, u0 + i, top, 1, 0xC89A4A);
       for (let i = 0; i < tw; i++) for (let j = 0; j < th2; j++) { if (j === th2 - 1 && i % 2) continue; put(w, u0 + i, top - 1 - j, 0, j === th2 - 1 ? pal[2] : (j >= 3 && j <= 4) ? pal[4] : pal[3]); }
     } else if (it === "plant") {
@@ -868,10 +899,10 @@
       for (let i = -r; i <= r; i++) for (let j = 0; j <= r; j++) { const d = Math.hypot(i, j); if (d > r + 0.3 || d < 1.6) continue; put(w, cx + i, cy + j, 0, d > r - 0.7 ? 0x6A4A30 : c); }
       put(w, cx, cy, 0, 0x6A4A30);
     } else if (it === "neon") {   // 霓虹招牌：發光外框＋三個字塊
-      const nw = 11, nh = Math.min(bh, 5), u0 = at(nw), yb = y0 + Math.floor((bh - nh) / 2), c = [0xFF5AA8, 0x5AE8FF, 0xFFD24A][Math.floor(R(4) * 3)];
+      const nw = 11, nh = Math.min(bh, 5), u0 = at(nw), yb = y0 + Math.floor((bh - nh) / 2), c = neonFor(th, [0xFF5AA8, 0x5AE8FF, 0xFFD24A, 0xB07AFF]);
       for (let i = 0; i < nw; i++) for (let j = 0; j < nh; j++) { const edge = i === 0 || j === 0 || i === nw - 1 || j === nh - 1, glyph = !edge && i % 3 !== 1 && j > 0 && j < nh - 1; put(w, u0 + i, yb + j, edge ? 0 : glyph ? 1 : 0, edge || glyph ? c : 0x1A1C22, edge || glyph ? F_GLOW : 0); }
     } else if (it === "screen") {
-      const sw2 = 8, sh2 = Math.min(bh, 6), u0 = at(sw2), yb = y0 + Math.floor((bh - sh2) / 2), c = [0x3AA8C8, 0x5AC87A][Math.floor(R(5) * 2)];
+      const sw2 = 8, sh2 = Math.min(bh, 6), u0 = at(sw2), yb = y0 + Math.floor((bh - sh2) / 2), c = neonFor(th, [0x3AA8C8, 0x5AC87A, 0xC87A3A]);
       for (let i = 0; i < sw2; i++) for (let j = 0; j < sh2; j++) { const edge = i === 0 || j === 0 || i === sw2 - 1 || j === sh2 - 1; put(w, u0 + i, yb + j, 0, edge ? 0x22252C : j === sh2 - 2 && i > 1 && i < sw2 - 3 ? mix(c, 0xFFFFFF, 0.5) : c, edge ? 0 : F_GLOW); }
     }
   }
@@ -921,7 +952,7 @@
       if (!spot) continue;
       const [u, yb] = spot, vox = [];
       const set = (i, j, d, c) => { const [x, y, z] = w.at(u + i, yb + j, d); G.set(x, y, z, c, 0); vox.push([x, y, z]); };
-      drawArt(set, pw, ph, ds.kinds[k % ds.kinds.length], ART_PAL[ds.pals[k % ds.pals.length]], ds.frames[k % ds.frames.length], sd + k);
+      drawArt(set, pw, ph, ds.kinds[k % ds.kinds.length], ds.pals[k % ds.pals.length], ds.frames[k % ds.frames.length], sd + k);
       out.push(vox); ds.art++;
     }
     return out;
