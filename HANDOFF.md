@@ -284,3 +284,12 @@ node tools/validate.js .      # 檢查行程、地點、事件能不能觸發、
 ## v3.28.6 碗型吊燈換成燭台吊燈
 - 碗型吊燈晚上燈罩太暗、遠看只剩桿子，房間裡不再用：town3d `styleTheme` 歐式樓層一律 `ceilStyle: "chandelier"`（原本一半碗型一半燭台）；`buildRoom` 若 `ceilStyleOf(th)` 還是 dome（沒指定、亂數抽到）也換成 chandelier。voxroom 的 dome 程式碼還在（proto.html 用得到）。
 - 影響：史威特偵探社兩層、沙布堤亞大學、梅魯塔的塔屋、城東學區。
+
+## v3.28.7 挑高房間的牆面：線板、上半面牆、掛畫
+- 天花板 3.6 公尺以上的室內（`upperOn(th)`，town3d `buildRoom` 預設 `th.upper = "D"`）：
+  - voxroom `upperDeco(G, th, W, D, sides)`：2.9 公尺（`UPPER_Y` = 29 格）一道腰線、腰線到冠頂之間換色帶、天花板下一圈兩層的冠頂線板。shell 做左／後牆（"LB"），outerWalls 做右／前牆（"RF"）。
+  - `upperMix()`：上半面牆每面最多一件（60 格以上的長牆分兩半各一件），約一成的牆留白。種類整間不重複（`th._deco.used`），清單依房間用途 `th.roomKind`（town3d `roomKindOf`：home／school／hall／work／shop）和風格 `th.style`（E／C／J／Y）決定：時鐘、高窗、短層板、掛毯、吊盆栽、掛軸、扇子、霓虹招牌、螢幕。
+  - `midArt()`：家具、四面牆都好了才掛（build0 在 outerWalls 之後），回傳的方塊當成 "frames" 交給 withWallItems，跟著牆變透明。每面牆一幅、長牆第二輪再一幅；整間上限 小房間 3／其他 5，館藏 +1，學校和工坊 −2，而且不超過配色、內容、畫框、尺寸任一種的數量（全部不重複）。從牆中間往兩邊找位置，高度在前面家具最高點上方 4 格（至少 1.4 公尺）。
+  - `decoState(th)`：整間房用 seed 洗牌的配色（`ART_PAL`，依 `ART_BY_STYLE` 選：中日式用水墨／淡彩／金箔、賽博用霓虹）、畫的內容（land、portrait、still、sea、moon、bamboo、circles、blocks；中日式不畫人像、賽博不畫靜物）、畫框、尺寸。`drawArt()` 畫一幅畫。
+- outerWalls 的 `sideOf`：`UPPER_Y - 4` 以上、離牆 4 格內的方塊算最近的那面牆（線板、層板、吊盆栽跟著牆變透明）。
+- 舊的 A／B／C 版（只有線板／線板＋高窗／線板＋整排層板）程式還在 `upperDeco` 裡，`th.upper` 設成那幾個字母就會用。
