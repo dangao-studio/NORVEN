@@ -339,15 +339,15 @@ NOVUM.interiors = {
 
   /* ═════════ 戶外 ═════════ */
   "諾文鐘塔廣場": { outdoor: true, theme: { ground: "stone" }, items: [
-    ["clocktower", 0.5, 0.42, { big: true }],
-    ["bench2", 0.5, 0.6, { c: 0x6B5A4A }], ["bench2", 0.5, 0.24, { c: 0x6B5A4A, rot: 180 }],
-    ["bench2", 0.28, 0.42, { c: 0x6B5A4A, rot: 90 }], ["bench2", 0.72, 0.42, { c: 0x6B5A4A, rot: -90 }],
+    ["clocktower", 0.5, 0.42, { big: true, k: 1.25 }],
+    ["bench2", 0.5, 0.6, { c: 0x6B5A4A, len: 2 }], ["bench2", 0.5, 0.24, { c: 0x6B5A4A, rot: 180, len: 2 }],
+    ["bench2", 0.26, 0.42, { c: 0x6B5A4A, rot: 90, len: 2 }], ["bench2", 0.74, 0.42, { c: 0x6B5A4A, rot: -90, len: 2 }],
     ["streetlamp", 0.32, 0.28, {}], ["streetlamp", 0.68, 0.28, {}], ["streetlamp", 0.32, 0.56, {}], ["streetlamp", 0.68, 0.56, {}],
     ["flowers", 0.42, 0.32, {}], ["flowers", 0.58, 0.32, {}], ["flowers", 0.42, 0.52, {}], ["flowers", 0.58, 0.52, {}],
     ["tree", 0.06, 0.05, { seed: 1 }], ["tree", 0.94, 0.05, { seed: 2 }], ["tree", 0.06, 0.3, { seed: 3 }], ["tree", 0.94, 0.3, { seed: 4 }],
     ["tree", 0.06, 0.55, { seed: 5 }], ["tree", 0.94, 0.55, { seed: 6 }], ["tree", 0.06, 0.8, { seed: 7 }], ["tree", 0.94, 0.8, { seed: 8 }],
-    ["fountain", 0.5, 0.8, {}],
-    ["bench2", 0.36, 0.8, { c: 0x6B5A4A, rot: 90 }], ["bench2", 0.64, 0.8, { c: 0x6B5A4A, rot: -90 }],
+    ["fountain", 0.5, 0.8, { wk: 1.5 }],
+    ["bench2", 0.31, 0.8, { c: 0x6B5A4A, rot: 90, len: 2 }], ["bench2", 0.69, 0.8, { c: 0x6B5A4A, rot: -90, len: 2 }],
     ["newsstand", 0.82, 0.94, {}], ["hydrant", 0.18, 0.94, {}]
   ] },
   "諾文公園": { outdoor: true, theme: { ground: "grass" }, items: [

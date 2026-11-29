@@ -150,7 +150,7 @@
   const GRID = (() => {
     const BW = 14, BD = 21, NC = 6, NR = 5, RC = 84;
     // 路寬：廣場旁的大道 9.5、其他街 6.5；兩邊人行道各 1.75（街區邊往外 0.3 開始）
-    const SCp = N.SC || {}, AW = SCp.aw || 9.5, NW = SCp.nw || 6.5, SIDEW = 2.05, ROADE = AW / 2 + 0.1;
+    const AW = 9.5, NW = 6.5, SIDEW = 2.05, ROADE = AW / 2 + 0.1;
     const gx = i => (i === 0 || i === 1) ? AW : NW, gz = j => (j === 0 || j === 1) ? AW : NW;
     const colX = {}, rowZ = {};
     colX[0] = 0; for (let i = 1; i <= NC; i++) colX[i] = colX[i - 1] + BW + gx(i); for (let i = -1; i >= -NC; i--) colX[i] = colX[i + 1] - gx(i + 1) - BW;
@@ -261,7 +261,7 @@
   const blockOf = l => isPlaza(l) ? [GRID.plaza.x, GRID.plaza.z] : BLOCK[l.region + l.page];
   // 地下湖搬到城邊那一格：洞口朝南（朝海邊步道），lot 中心在洞口後面一點
   const lakeMoved = l => !!(l && GRID.lakeCell && /地下湖/.test(l.id));
-  const LAKE = { K: (N.SC && N.SC.lakeK) || 1.5, door: 1.6, mouth: 1.4, back: 3.6 };   // 洞口模型放大 1.5 倍；門口、洞口、隧道底（單位，相對 lot 中心往 +z）
+  const LAKE = { K: 1.5, door: 1.6, mouth: 1.4, back: 3.6 };   // 洞口模型放大 1.5 倍；門口、洞口、隧道底（單位，相對 lot 中心往 +z）
   function lotPos(l) {
     if (lakeMoved(l)) return { x: GRID.lakeCell.x + 7, z: GRID.lakeCell.z + 16 };
     if (isPlaza(l)) return { x: GRID.plaza.x + 7, z: GRID.plaza.z + 7 };   // 鐘塔廣場：正中間那一整格
@@ -641,10 +641,10 @@
       case "beanbag": {
         const m = add(g, new T.SphereGeometry(0.42, 12, 8), mat(c), 0, 0.2, 0, false); m.scale.y = 0.55;
         sp.push({ x: 0, z: 0.05, pose: "sit", tag: "relax", y: 0.28 }); break; }
-      case "bench2":
-      { const L = o.len || 1.3, n = Math.max(2, Math.floor(L / 0.6));   // 長一點的長椅坐得下更多人
+      case "bench2": {   // 長一點的長椅坐得下更多人（2 公尺坐三個）
+        const L = o.len || 1.3, n = Math.max(2, Math.floor(L / 0.62));
         fb(g, L, 0.07, 0.4, c, 0, 0.4, 0); fb(g, 0.08, 0.4, 0.35, c, -(L / 2 - 0.1), 0, 0); fb(g, 0.08, 0.4, 0.35, c, L / 2 - 0.1, 0, 0);
-        for (let i = 0; i < n; i++) sp.push({ x: (i - (n - 1) / 2) * Math.min(0.64, (L - 0.3) / (n - 1)), z: 0.02, pose: "sit", tag: "relax", y: 0.44 });
+        for (let i = 0; i < n; i++) sp.push({ x: (i - (n - 1) / 2) * Math.min(0.64, (L - 0.4) / (n - 1)), z: 0.02, pose: "sit", tag: "relax", y: 0.44 });
         break; }
       case "table": {
         const n = o.seats == null ? 2 : o.seats, w = n > 2 ? 1.15 : 0.8;
@@ -797,7 +797,7 @@
         fb(g, 0.6, 0.5, 0.6, 0x9C7A55, 0, 0, 0); fb(g, 0.5, 0.4, 0.5, 0x8A6A4A, 0.1, 0.5, -0.05); fb(g, 0.45, 0.45, 0.45, 0x9C7A55, 0.6, 0, 0.1);
         break;
       // 可以自己去用的東西（data/doings.js）：坐的位置
-      case "fountain": { const r = 0.8 * (o.k || 1) - 0.06; sp.push({ x: 0, z: r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: 0, use: "fountain" }, { x: 0, z: -r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: Math.PI, use: "fountain" }); break; }
+      case "fountain": { const r = 0.8 * (o.k || 1) * (o.wk || 1) - 0.06; sp.push({ x: 0, z: r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: 0, use: "fountain" }, { x: 0, z: -r, pose: "sit", tag: "relax", y: 0.3 * (o.k || 1), face: Math.PI, use: "fountain" }); break; }
       case "swing": for (const x of [-0.45, 0.45]) sp.push({ x, z: 0, pose: "sit", tag: "relax", y: 0.5, face: 0, use: "swing" }); break;
       case "picnic": for (const x of [-0.42, 0.42]) sp.push({ x, z: 0.1, pose: "sit", tag: "eat", y: 0.22, face: 0, use: "picnic" }); break;
       case "dock": { const l = o.l || 1.6; for (const x of [-0.2, 0.2]) sp.push({ x, z: -l / 2 + 0.25, pose: "sit", tag: "relax", y: 0.32, face: Math.PI, use: "fish" }); break; }
@@ -1138,7 +1138,7 @@
     const wq = emojiSprite("💭", 0.85); wq.position.set(-0.55, 2.2, 0); wq.visible = false; g.add(wq);   // 有心事想找玩家說
     const name = textSprite(c.id, { size: 26, bg: "rgba(24,27,38,.78)", fg: "#fff", pad: 10, h: 0.5 });
     name.position.y = 0.0; name.center.set(0.5, 1.2); name.visible = false; g.add(name);
-    const WS = 1.45 * ((N.SC && N.SC.person) || 1); g.scale.set(WS, WS, WS); g.userData.isWalker = true;
+    g.scale.set(1.45, 1.45, 1.45); g.userData.isWalker = true;
     root.add(g);
     // 比例：小鎮 1 單位 = 1.6 公尺，人 1.6 公尺 → 1 單位高
     const ch = chibiFor(c.id, 0.431, g);
@@ -3036,7 +3036,7 @@
         else if (pose === "sit") { w.body.rotation.set(0, 0, 0); w.body.scale.set(1, 0.62, 1); w.body.position.set(0, 0.24, 0); w.head.position.set(0, 1.0, 0); }
         else { w.body.rotation.set(0, 0, 0); w.body.scale.set(1, 1, 1); w.body.position.set(0, 0.39, 0); w.head.position.set(0, 1.35, 0); }
       }
-      const sc0 = 1.45 * ((N.SC && N.SC.person) || 1), sc = w.g.scale.x + (sc0 - w.g.scale.x) * Math.min(1, dtW * 5);
+      const sc0 = 1.45, sc = w.g.scale.x + (sc0 - w.g.scale.x) * Math.min(1, dtW * 5);
       w.g.scale.set(sc, sc, sc);
       // 站著／走路：踩在地面高度上（上下人行道路緣時順順地抬腳，不會瞬間跳）
       const gy = groundAt(w.pos.x, w.pos.z); w.gy = w.gy == null || Math.abs(gy - w.gy) > 0.6 ? gy : w.gy + (gy - w.gy) * Math.min(1, dtW * 14);
@@ -3192,9 +3192,8 @@
     const out = [], dummy = new T.Group();
     for (const [type, u, v, o0] of vr.spec) {
       const o = o0 || {}, [x, z] = place(u, v), a = (o.rot || 0) * Math.PI / 180;
-      const fk = N.SC && N.SC.furn && !N.SC.noFurnK.test(type) ? N.SC.furn : 1;   // 家具放大縮小時，座位也跟著往外／往內
       for (const sp of furn(type, o, dummy)) {
-        const sx = sp.x * fk, sz = sp.z * fk, wx = x + sx * Math.cos(a) + sz * Math.sin(a), wz = z - sx * Math.sin(a) + sz * Math.cos(a);
+        const wx = x + sp.x * Math.cos(a) + sp.z * Math.sin(a), wz = z - sp.x * Math.sin(a) + sp.z * Math.cos(a);
         const top = (sp.pose === "sit" || sp.pose === "lie") ? vr.topAt(wx, wz, sp.pose === "lie" ? 0.8 : 0.75) : 0;
         out.push({ x: wx, z: wz, pose: sp.pose, tag: sp.tag, y: top > 0.15 ? top : sp.y, owner: sp.owner, yaw: a + faceOf(sp), use: sp.use, anim: sp.anim });
       }
@@ -3244,8 +3243,7 @@
     const g = RM.group;
     while (g.children.length) g.remove(g.children[0]);
     const fl = floorsOf(id), fi = Math.min(RM.floor, fl.length - 1), F = fl[fi], ov = roomEdits()[id + "#" + fi];
-    const RK = N.SC && N.SC.room || 1, rs = F.size || roomSize(id);
-    const [W, D] = RK === 1 ? rs : rs.map(v => Math.round(v * RK * 2) / 2); RM.W = W; RM.D = D; RM.spots = [];
+    const [W, D] = F.size || roomSize(id); RM.W = W; RM.D = D; RM.spots = [];
     const spec = ov ? ov.items : (F.items || []), th = Object.assign({}, styleTheme(id, fi, roomTheme(id, F)), ov && ov.theme || {});
     RM.spec = spec;
     RM.theme = th;

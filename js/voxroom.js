@@ -129,11 +129,11 @@
       case "gamechair":
         B(0.5, 0.1, 0.5, 0x22262E, 0, 0.3, 0); B(0.1, 0.3, 0.1, 0x555A66, 0, 0, 0); B(0.5, 0.1, 0.1, 0x555A66, 0, 0, 0); B(0.1, 0.1, 0.5, 0x555A66, 0, 0, 0);
         B(0.5, 0.8, 0.1, 0x22262E, 0, 0.4, -0.22, 0, (i, j) => (i === 0 || i === 4 || j === 7) ? 0x8EEA3A : 0x22262E); break;
-      case "bench2": {   // len：長椅長度（公尺，預設 1.3），超過 2 公尺中間多一組椅腳
+      case "bench2": {   // len：長椅長度（公尺，預設 1.3），超過 1.6 公尺中間多一組椅腳
         const L = o.len || 1.3;
         B(L, 0.1, 0.4, c, 0, 0.4, 0, 0, (i, j, k) => k % 2 ? c : mix(c, 0x000000, 0.12));
         B(0.1, 0.4, 0.4, 0x3B3F4A, -(L / 2 - 0.1), 0, 0); B(0.1, 0.4, 0.4, 0x3B3F4A, L / 2 - 0.1, 0, 0);
-        if (L > 2) B(0.1, 0.4, 0.4, 0x3B3F4A, 0, 0, 0);
+        if (L > 1.6) B(0.1, 0.4, 0.4, 0x3B3F4A, 0, 0, 0);
         break; }
       case "table": {
         const Bt = lift(B, 0.5, 0.15);
@@ -535,8 +535,8 @@
         break; }
       case "bush": for (let i = 0; i < 8; i++) B(0.2, 0.2, 0.2, pick([0x5E9A4E, 0x4E8A44, 0x7AB05E], i), (i % 4) * 0.15 - 0.2, Math.floor(i / 4) * 0.15, (i % 2) * 0.15 - 0.05); break;
       case "flowers": for (let i = 0; i < 10; i++) { const x = (i % 5) * 0.15 - 0.3, z = Math.floor(i / 5) * 0.2 - 0.1; B(0.1, 0.2, 0.1, 0x4E8A44, x, 0, z); B(0.1, 0.1, 0.1, pick([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8], i), x, 0.2, z); } break;
-      case "fountain":
-        B(1.6, 0.3, 1.6, 0xB8B0A0, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1) ? (j === 2 ? 0x5AA8C8 : null) : 0xB8B0A0);
+      case "fountain":   // wk：池子放寬幾倍（池邊高度、中間的柱子不變）
+        B(1.6 * (o.wk || 1), 0.3, 1.6 * (o.wk || 1), 0xB8B0A0, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (i > 0 && i < ni - 1 && k > 0 && k < nk - 1) ? (j === 2 ? 0x5AA8C8 : null) : 0xB8B0A0);
         B(0.3, 0.8, 0.3, 0xC8C0B0, 0, 0.3, 0); B(0.6, 0.1, 0.6, 0xC8C0B0, 0, 1.0, 0); B(0.2, 0.3, 0.2, 0x8AD8F0, 0, 1.1, 0, F_GLOW); break;
       case "water": B.paint(o.w || 2, o.d || 1.5, 0x3E7A9A, 0, 0, (i, j, k) => hashI(i, k, 3) < 0.12 ? 0x5AA8C8 : 0x3E7A9A, F_WATER); break;
       case "path": B.paint(o.w || 1, o.d || 3, o.c || 0xB8A888, 0, 0, (i, j, k) => (i + (k % 2)) % 3 === 0 ? mix(o.c || 0xB8A888, 0x000000, 0.12) : (o.c || 0xB8A888)); break;
@@ -949,10 +949,6 @@
     const placed = [];            // 已擺好的家具：[type, o, x, z]，給成套的小東西參考
     const putItem = (i, type, o, x, z) => {
       if (theme.outdoor && o.k == null && OUTK[type]) o = Object.assign({}, o, { k: OUTK[type] });
-      const PZ = theme.outdoor && N.SC && N.SC.plaza;
-      if (PZ && type === "bench2" && PZ.b && !o.len) o = Object.assign({}, o, { len: PZ.b });
-      if (PZ && type === "fountain" && PZ.f !== 1) o = Object.assign({}, o, { k: (o.k || 1) * PZ.f });
-      if (PZ && type === "clocktower" && o.big && PZ.t !== 1) o = Object.assign({}, o, { k: (o.k || 1) * PZ.t });
       const Gt = new Grid();
       draw(Gt, type, o, x, z, lights, colOf);
       if (theme.outdoor && PROP[type]) prop(Gt, PROP[type]);
@@ -1013,8 +1009,6 @@
       B.light = (lx, ly, lz, col, pw) => B0.light(lx, ly + dy, lz, col, pw);
       B.paint = B0.paint;
     }
-    const FK = N.SC && N.SC.furn && !N.SC.noFurnK.test(type) ? N.SC.furn : 1;
-    if (FK !== 1) o = Object.assign({}, o, { k: (o.k || 1) * FK });
     if (o.k && o.k !== 1) {   // 整件放大縮小（戶外的樹、路燈、噴水池照真實大小）
       const B1 = B, k = o.k;
       B = (w, h, d, c, bx, y, bz, f, pat) => B1(w * k, h * k, d * k, c, (bx || 0) * k, (y || 0) * k, (bz || 0) * k, f, pat);
@@ -1046,7 +1040,7 @@
     }
   }
   // 戶外的東西照真實大小（人 1.6 公尺）：樹 4～5 公尺、路燈 3.7 公尺、噴水池 3 公尺寬…
-  const OUTK = { tree: (N.SC && N.SC.outTree) || 2.6, streetlamp: (N.SC && N.SC.outLamp) || 1.6, fountain: 2, stonelamp: 1.3, well: 1.4, bush: 1.5, flowers: 1.3, newsstand: 1.25, stall: 1.4, rocks: 1.4, plant: 1.4 };
+  const OUTK = { tree: 2.6, streetlamp: 1.6, fountain: 2, stonelamp: 1.3, well: 1.4, bush: 1.5, flowers: 1.3, newsstand: 1.25, stall: 1.4, rocks: 1.4, plant: 1.4 };
   const rotXZ = (rot, x, z) => { const q = Math.round((((rot || 0) % 360 + 360) % 360) / 90) % 4; return q === 0 ? [x, z] : q === 1 ? [z, -x] : q === 2 ? [-x, -z] : [-z, x]; };
   // 背面朝牆的家具：離牆不到 1 公尺就往後推到貼牆
   const WALLY = /^(bed|desk|magicdesk|computer|shelf|vanity|sideboard|curio|clothes|fireplace|stove|oven|fridge|breadrack|filing|lockers|vending|herbs|scrolls|radios|display|altar|dimbox|piano|servers|record|typewriter|arcade|kettle|claw)$/;
