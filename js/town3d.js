@@ -3192,8 +3192,9 @@
     const out = [], dummy = new T.Group();
     for (const [type, u, v, o0] of vr.spec) {
       const o = o0 || {}, [x, z] = place(u, v), a = (o.rot || 0) * Math.PI / 180;
+      const fk = o.fk || 1;   // 室內家具放大時，座位也跟著往外
       for (const sp of furn(type, o, dummy)) {
-        const wx = x + sp.x * Math.cos(a) + sp.z * Math.sin(a), wz = z - sp.x * Math.sin(a) + sp.z * Math.cos(a);
+        const sx = sp.x * fk, sz = sp.z * fk, wx = x + sx * Math.cos(a) + sz * Math.sin(a), wz = z - sx * Math.sin(a) + sz * Math.cos(a);
         const top = (sp.pose === "sit" || sp.pose === "lie") ? vr.topAt(wx, wz, sp.pose === "lie" ? 0.8 : 0.75) : 0;
         out.push({ x: wx, z: wz, pose: sp.pose, tag: sp.tag, y: top > 0.15 ? top : sp.y, owner: sp.owner, yaw: a + faceOf(sp), use: sp.use, anim: sp.anim });
       }
@@ -3263,7 +3264,7 @@
     });
     const place = (u, v) => [-W / 2 + 0.35 + u * (W - 0.7), -D / 2 + 0.1 + v * (D - 0.5)];
     const vr = N.voxRoom.build(T, W, D, spec, th, place, colOf);
-    RM.clash = vr.clash;
+    RM.clash = vr.clash; RM.placed = vr.spec.map(s => s[0]);
     RM.spec = vr.spec;                     // 自動擺放的家具已經有了位置
     RM.ceilLights.forEach(L => L.color.set(th.lampC || 0xFFD6A0));
     for (const k of ["solid", "glow", "win"]) if (vr.meshes[k]) g.add(vr.meshes[k]);
@@ -3440,7 +3441,7 @@
     const st = emojiSprite("💬", 0.26); st.position.set(-0.26, 0.8, 0); st.visible = false; g.add(st);
     const ring = new T.Mesh(new T.TorusGeometry(0.28, 0.035, 6, 24), new T.MeshBasicMaterial({ color: 0xD8A75A })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; ring.visible = false; g.add(ring);
     RM.scene.add(g);
-    const ch = chibiFor(c.id, 1.0, g);   // 房間 1 單位 = 1 公尺，人 1.6 公尺
+    const ch = chibiFor(c.id, 1.3, g);   // 房間 1 單位 = 1 公尺；居民放大 1.3 倍（家具 ×1.15），在房間裡比較顯眼
     if (ch) { body.visible = false; head.visible = false; }
     return { id: c.id, g, body, head, name, zz, st, ring, sh, ch, yaw: Math.PI / 4, pos: null, dest: null, pose: "stand", destPose: "stand", destY: 0, phase: Math.random() * 6 };
   }

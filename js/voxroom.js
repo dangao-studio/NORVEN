@@ -919,7 +919,23 @@
 
   /* ── 對外：建一個房間 ──
    * spec：[type, u, v, o]；place(u, v) 換算成公尺；colOf 處理 "owner:名字" 這種顏色 */
+  /* 室內家具整體放大 1.15 倍（配合房間裡放大 1.3 倍的居民）；戶外地點、地板類的東西不變 */
+  const ROOM_FK = 1.15, FLAT = /^(rug|path|water|platform|rails|clocktower|dock|ritual|stairs)$/;
+  // 靠牆收納、掛牆的東西不用跟著放大（居民不會坐、不會用到它的高度，放大只會吃掉牆面，房間就擺不下）
+  const WALLK = /^(shelf|sideboard|curio|wallshelf|frames|sconce|mirror|poster|board|clock|map|toolwall|lockers|filing|filingcab|clothes|scrolls|herbs|dryplant|medkit|banners|starwall|labelwall|hangplant|lifebuoy|net|rods|pans|gears|butterflies)$/;
+  let curFK = 1;
+  const fkOf = type => curFK !== 1 && !FLAT.test(type) && !WALLK.test(type) ? curFK : 1;
+  // 放大後擺不下的家具：退回原本的大小再試一次，不要因為放大就少了東西
+  function withFK(fn, tag) {
+    let ok = fn();
+    if (!ok && curFK !== 1) { const s = curFK; curFK = 1; try { ok = fn(); } finally { curFK = s; } }
+    if (!ok && N.DROPLOG && tag) N.DROPLOG.push(tag);
+  }
   function build(T, W, D, spec, theme, place, colOf, opt2) {
+    curFK = theme.outdoor ? 1 : ROOM_FK;
+    try { return build0(T, W, D, spec, theme, place, colOf, opt2); } finally { curFK = 1; }
+  }
+  function build0(T, W, D, spec, theme, place, colOf, opt2) {
     const G = new Grid(), lights = [];
     const wallItems = [];   // 每件家具的方塊：貼牆的東西（掛畫、層架、高櫃…）跟著那面牆一起變透明
     shell(G, W, D, theme);
@@ -949,6 +965,7 @@
     const placed = [];            // 已擺好的家具：[type, o, x, z]，給成套的小東西參考
     const putItem = (i, type, o, x, z) => {
       if (theme.outdoor && o.k == null && OUTK[type]) o = Object.assign({}, o, { k: OUTK[type] });
+      if (fkOf(type) !== 1) o = Object.assign({}, o, { fk: fkOf(type) });   // 座位位置跟著家具放大（town3d spotsOf 用）
       const Gt = new Grid();
       draw(Gt, type, o, x, z, lights, colOf);
       if (theme.outdoor && PROP[type]) prop(Gt, PROP[type]);
@@ -968,15 +985,19 @@
     spec.forEach((it, i) => {
       let [type, u, v, o0] = it; const o = o0 || {};
       if (u == null) return;
-      let [x, z] = place(u, v);
-      if (theme.cut && !theme.outdoor && x > W / 2 - theme.cut[0] - 0.2 && z < -D / 2 + theme.cut[1]) z = -D / 2 + theme.cut[1] + 0.12;
-      if (auto && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
-        const p = nudge(ctx, type, o, x, z);
-        if (p) { x = p[0]; z = p[1]; }
-        else if (!/^(bed|hammock|stairs)$/.test(type)) return;   // 附近都沒位置：寧可不放也不要卡在一起
-      }
-      if (auto && !theme.outdoor) [x, z] = snapWall(ctx, type, o, x, z);
-      putItem(i, type, o, x, z);
+      const last = () => curFK === 1 || FLAT.test(type);
+      withFK(() => {
+        let [x, z] = place(u, v);
+        if (theme.cut && !theme.outdoor && x > W / 2 - theme.cut[0] - 0.2 && z < -D / 2 + theme.cut[1]) z = -D / 2 + theme.cut[1] + 0.12;
+        if (auto && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
+          const p = nudge(ctx, type, o, x, z);
+          if (p) { x = p[0]; z = p[1]; }
+          else if (!/^(bed|hammock|stairs)$/.test(type) || !last()) return false;   // 附近都沒位置：寧可不放也不要卡在一起
+        }
+        if (auto && !theme.outdoor) [x, z] = snapWall(ctx, type, o, x, z);
+        putItem(i, type, o, x, z);
+        return true;
+      }, "pos:" + type);
     });
     ctx.winOn = true;   // 之後自動擺的東西不要擋到窗戶
     // 2. 原本家具旁邊配的小東西（床頭櫃、書桌上方的層架、沙發前的茶几…）
@@ -985,11 +1006,14 @@
     spec.forEach((it, i) => {
       let [type, u, , o0] = it; const o = o0 || {};
       if (u != null) return;
-      const pos = autoPlace(ctx, type, o, i);
-      if (!pos) return;
-      o.rot = pos.rot;
-      putItem(i, type, o, pos.x, pos.z);
-      if (!theme.outdoor) companions(ctx, placed[placed.length - 1], putItem, theme);
+      withFK(() => {
+        const pos = autoPlace(ctx, type, o, i);
+        if (!pos) return false;
+        o.rot = pos.rot;
+        putItem(i, type, o, pos.x, pos.z);
+        return true;
+      }, (o.gen ? "gen:" : "auto:") + type);
+      if (!theme.outdoor && placed.length && placed[placed.length - 1][4] === i) companions(ctx, placed[placed.length - 1], putItem, theme);
     });
     const out = [].concat(...res);
     const occ = occupancy(G, W, D);
@@ -1009,7 +1033,10 @@
       B.light = (lx, ly, lz, col, pw) => B0.light(lx, ly + dy, lz, col, pw);
       B.paint = B0.paint;
     }
-    if (o.k && o.k !== 1) {   // 整件放大縮小（戶外的樹、路燈、噴水池照真實大小）
+    const fk = fkOf(type);
+    if (fk !== 1 && !o.fk) o = Object.assign({}, o, { k: (o.k || 1) * fk });
+    else if (o.fk) o = Object.assign({}, o, { k: (o.k || 1) * o.fk });
+    if (o.k && o.k !== 1) {   // 整件放大縮小（戶外的樹、路燈、噴水池照真實大小；室內家具 ×1.15）（戶外的樹、路燈、噴水池照真實大小）
       const B1 = B, k = o.k;
       B = (w, h, d, c, bx, y, bz, f, pat) => B1(w * k, h * k, d * k, c, (bx || 0) * k, (y || 0) * k, (bz || 0) * k, f, pat);
       B.light = (lx, ly, lz, col, pw) => B1.light(lx * k, ly * k, lz * k, col, pw);
@@ -1147,8 +1174,9 @@
         putItem(idx, "rug", co, ax + wx, az + wz);
         continue;
       }
+      withFK(() => {
       const cf = footAt0(ctx, ct, Object.assign({}, co, { rot: crot, dy: 0 }), 0, 0);
-      if (!cf.base.length) continue;
+      if (!cf.base.length) return true;
       const [c0, c1, d0, d1] = cf.box;
       let cmin = 99, cmax = 0; for (const c of cf.base) { cmin = Math.min(cmin, c[2]); cmax = Math.max(cmax, c[3]); }
       const tries = [];
@@ -1162,15 +1190,17 @@
         // 抬到家具頂端再上面 0.25 公尺（太矮的裝飾往上，太高的往下）
         const want = (top + 1) * V + 0.1 - cmin * V;
         co.dy = Math.round(Math.max(-0.5, want) * 10) / 10;
-        if ((cmax + 1) * V + co.dy > ceil) continue;
+        if ((cmax + 1) * V + co.dy > ceil) return false;
         if (Math.abs(co.dy) < 0.05) delete co.dy;
       }
       for (const [lx, lz] of tries) {
         const [wx, wz] = rotXZ(rot, lx * V, lz * V), x = ax + wx, z = az + wz;
         // 牆上的裝飾彼此至少隔 1.2 公尺，不要一面牆掛滿
         if (DECOR.test(ct) && ctx.decor.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < 1.2)) continue;
-        if (footFree(ctx, exactFoot(ct, co, x, z, ctx.colOf), kindOf(ct), 0)) { putItem(idx, ct, co, x, z); break; }
+        if (footFree(ctx, exactFoot(ct, co, x, z, ctx.colOf), kindOf(ct), 0)) { putItem(idx, ct, co, x, z); return true; }
       }
+      return false;
+      }, "comp:" + type + ">" + ct);
     }
   }
   /* ── 家具碰撞：用真正蓋出來的方塊算佔地（每一根柱子的高度範圍），不再用估計的尺寸 ── */

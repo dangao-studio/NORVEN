@@ -10,21 +10,21 @@
   const X = {
     /* ── 住處 ── */
     "佐代的公寓": { size: [7.5, 6.5], t: { wallPat: "diamond", wall3: 0x4A2E44, floorPat: "herring", lampC: 0xE8A8C8 }, add: ["crystal", [{ seed: 7 }]] },
-    "神崎家": { size: [7.5, 6], t: { wallPat: "dots", wall3: 0xFFFFFF, floorPat: "plank", lampC: PINK }, add: ["shelf", "poster"] },
+    "神崎家": { size: [7.5, 6], t: { wallPat: "dots", wall3: 0xFFFFFF, floorPat: "plank", lampC: PINK }, add: [["shelf", { at: [0.29, 0.09] }], "poster"] },
     "星星家": { size: [6.5, 6], cut: [2, 1.6], t: { wallPat: "star", wall3: 0x8A6AB8, floorPat: "carpet", lampC: 0xC8A0FF }, add: ["skulls", "crystal", "scrolls"] },
     "禮的家": { size: [7, 6], t: { wallPat: "pin", wall3: 0x2E3A4E, floorPat: "herring" }, add: ["globe"] },
     "玫君的租屋": { size: [6.5, 5.5], t: { wallPat: "brick", wall3: 0x2E2A36, floorPat: "concrete", floor: [0x6E6A70, 0x625E66, 0x76727A], seam: 0x4A464E, lampC: 0xFFB0B0 }, add: ["record", "clothes", "mirror"] },
     "瑞特的租屋": { size: [7, 6], cut: [1.8, 1.8], t: { wallPat: "panel", wall3: 0xC8BCA0, floorPat: "plank", lampC: WARM }, add: ["shelf", "map", "readchair", "tackle"] },
-    "癇癪的住處": { size: [7, 5.5], t: { wallPat: "check", wall3: 0x24303C, floorPat: "tile", floor: [0x2E3440, 0x262C36, 0x343A46], seam: 0x1A1E26, lampC: MINT }, add: ["radios", "arcade"] },
-    "ミニクイ的住處": { size: [6.5, 5.5], t: { wallPat: "stripe", wall3: 0xFFF2F6, floorPat: "plank", lampC: PINK }, add: ["shelf", "poster", "kettle"] },
+    "癇癪的住處": { size: [7, 5.5], t: { wallPat: "check", wall3: 0x24303C, floorPat: "tile", floor: [0x2E3440, 0x262C36, 0x343A46], seam: 0x1A1E26, lampC: MINT }, add: ["radios", ["arcade", { at: [0.29, 0.03] }]] },
+    "ミニクイ的住處": { size: [6.5, 5.5], t: { wallPat: "stripe", wall3: 0xFFF2F6, floorPat: "plank", lampC: PINK }, add: ["shelf", "poster", ["kettle", { at: [0.42, 0.07] }]] },
     "天使的閣樓": { size: [6.5, 5.5], cut: [1.8, 1.4], t: { wallPat: "dots", wall3: 0xE8E0F4, floorPat: "plank", lampC: 0xFFF0D0, ceil: 2.4 }, add: ["shelf", "readchair", "mirror"] },
-    "梅魯塔的塔屋": { size: [7.5, 7], t: { wallPat: "brick", wall3: 0x2E2234, floorPat: "stone", floor: [0x5A5248, 0x4E4840, 0x625A50], seam: 0x3A342E, lampC: PURPLE, ceil: 3.0 }, add: ["shelf", "globe", "telescope", "scrolls", "readchair", "kettle"] },
-    "沙布堤亞宿舍": { size: [6.5, 5.5], t: { wallPat: "pin", wall3: 0xDCE4EC, floorPat: "plank", lampC: WHITE }, add: ["clothes", "poster", "kettle"] },
-    "艾比所工科宿舍": { size: [6.5, 5.5], t: { wallPat: "check", wall3: 0xC8D0D8, floorPat: "tile", lampC: COOL }, add: ["radios", "shelf", "arcade"] },
+    "梅魯塔的塔屋": { size: [7.5, 7], t: { wallPat: "brick", wall3: 0x2E2234, floorPat: "stone", floor: [0x5A5248, 0x4E4840, 0x625A50], seam: 0x3A342E, lampC: PURPLE, ceil: 3.0 }, add: ["shelf", "globe", "telescope", "scrolls", "readchair", ["kettle", { at: [0.22, 0] }]] },
+    "沙布堤亞宿舍": { size: [6.5, 5.5], t: { wallPat: "pin", wall3: 0xDCE4EC, floorPat: "plank", lampC: WHITE }, add: ["clothes", ["poster", { at: [0.3, 0.04] }], ["kettle", { at: [0.29, 0.15] }]] },
+    "艾比所工科宿舍": { size: [6.5, 5.5], t: { wallPat: "check", wall3: 0xC8D0D8, floorPat: "tile", lampC: COOL }, add: ["radios", "shelf", ["arcade", { at: [0.5, 0] }]] },
     /* ── 店家、工作的地方 ── */
     "史威特偵探社#0": { size: [9.5, 7.5], cut: [2.2, 1.6], t: { wallPat: "stripe", wall3: 0xE0D4B4, floorPat: "herring", lampC: AMBER }, add: ["filing", "filing", "typewriter", "globe", "record", "readchair", "map", "kettle"] },
-    "史威特偵探社#1": { size: [8, 6.5], t: { wallPat: "dots", wall3: 0xFFFFFF, floorPat: "plank", lampC: PINK }, add: ["vanity", "clothes", "mirror", "poster"] },
-    "Hale’s Oven#0": { size: [10, 7.5], t: { wallPat: "brick", wall3: 0xE4D0B0, floorPat: "check", floor: [0x6E4A30, 0xE4D4BC, 0x6E4A30], lampC: COZY }, add: [["table", { seats: 2, tea: true }], ["table", { seats: 4, bowls: true }], "board", "herbs", "fridge"] },
+    "史威特偵探社#1": { size: [8, 6.5], t: { wallPat: "dots", wall3: 0xFFFFFF, floorPat: "plank", lampC: PINK }, add: ["vanity", "clothes", ["mirror", { at: [0.3, 0.04] }], "poster"] },
+    "Hale’s Oven#0": { size: [10, 7.5], t: { wallPat: "brick", wall3: 0xE4D0B0, floorPat: "check", floor: [0x6E4A30, 0xE4D4BC, 0x6E4A30], lampC: COZY }, add: [["table", { seats: 2, tea: true, at: [0.34, 0] }], ["table", { seats: 4, bowls: true }], "board", "herbs", "fridge"] },
     "Hale’s Oven#1": { size: [8, 6.5], t: { wallPat: "panel", wall3: 0xD8C8A8, floorPat: "plank", lampC: WARM }, add: ["sofa", "record", "clothes"] },
     "諾文甜點店": { size: [9, 7], t: { wallPat: "stripe", wall3: 0xFFFFFF, floorPat: "check", floor: [0xF4E8EC, 0xE8B8C8, 0xF4E8EC], seam: 0xD8A8B8, lampC: PINK }, add: [["table", { seats: 2, cake: true }], ["table", { seats: 2, donuts: true }], "display", "board"] },
     "沙布堤亞大學": { size: [11, 8.5], t: { wallPat: "panel", wall3: 0xDCD0B8, floorPat: "herring", lampC: WHITE, ceil: 3.0 }, add: ["shelf", "board", "globe", "map", "filing"] },
@@ -97,10 +97,10 @@
       const k = id + (fl.length > 1 ? "#" + i : "");
       const out = F.outdoor || e.outdoor, dark = F.dark || e.dark;
       const cat = out ? "outdoor" : dark ? "dark" : /大學|高中|中學|學區/.test(id) ? "school" : homeIds.has(id) || i > 0 ? "home" : "shop";
-      X[k] = X[k] || {}; if (!X[k].noGen) X[k].add = (X[k].add || []).concat(GEN[cat]);
+      X[k] = X[k] || {}; if (!X[k].noGen) X[k].add = (X[k].add || []).concat(GEN[cat].map(t => [t, { gen: 1 }]));
       // 大房間再多一組：中間的閱讀角／展示台，牆邊再一排櫃子
       const sz = X[k].size || F.size;
-      if (sz && sz[0] * sz[1] >= 70 && BIG[cat]) X[k].add = X[k].add.concat(BIG[cat]);
+      if (sz && sz[0] * sz[1] >= 70 && BIG[cat]) X[k].add = X[k].add.concat(BIG[cat].map(t => [t, { gen: 1 }]));
     });
   }
   // 套進去
@@ -110,6 +110,11 @@
     if (x.size) F.size = x.size;
     if (x.noFloor) F.noFloor = true;
     F.theme = Object.assign({}, F.theme || {}, x.t || {}, x.cut ? { cut: x.cut } : {});
-    F.items = (F.items || []).concat((x.add || []).map(a => typeof a === "string" ? [a, null, null, {}] : [a[0], null, null, Object.assign({}, a[1])]));
+    // at：指定位置（房間放大家具以後自動找不到空位的，直接給位置）
+    F.items = (F.items || []).concat((x.add || []).map(a => {
+      if (typeof a === "string") return [a, null, null, {}];
+      const o = Object.assign({}, a[1]), at = o.at; delete o.at;
+      return at ? [a[0], at[0], at[1], o] : [a[0], null, null, o];
+    }));
   }
 })();
