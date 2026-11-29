@@ -544,6 +544,198 @@
         B(0.6, 0.4, 0.5, 0x6A6870, 0, 0, 0); B(0.4, 0.3, 0.3, 0x7A7880, 0.1, 0.4, 0); B(0.4, 0.3, 0.4, 0x5A5860, 0.5, 0, 0.2); break;
       case "dock":
       { const dl = o.l || 1.6; B(0.8, 0.2, dl, 0x8A6A4A, 0, 0.1, 0, F_DECK, (i, j, k) => k % 2 ? 0x8A6A4A : 0x7A5A3A); for (let z = -dl / 2 + 0.1; z <= dl / 2 - 0.1 + 1e-6; z += Math.max(0.6, (dl - 0.2) / Math.max(1, Math.round((dl - 0.2) / 0.8)))) for (const x of [-0.35, 0.35]) B(0.1, 0.3, 0.1, 0x5A4632, x, 0, z, F_DECK); } break;
+      /* ── 戶外擺設（v3.29）：真實尺寸，公尺 ── */
+      case "planter": {   // 花台：木框或石框的長花箱，上面種花、矮灌木（len 長度、c 框色、fl 花色）
+        const L = o.len || 1.6, fc = o.c || 0x8A6A4A, fl = o.fl || [0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8];
+        B(L, 0.5, 0.6, fc, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => j === nj - 1 ? mix(fc, 0xFFFFFF, 0.15) : (i % 6 === 0 ? mix(fc, 0x000000, 0.15) : fc));
+        B(L - 0.2, 0.1, 0.4, 0x5A4030, 0, 0.4, 0);
+        const n = Math.round(L / 0.1);
+        for (let i = 1; i < n - 1; i++) for (let k = 0; k < 4; k++) {
+          const h = hashI(i, k, o.seed || 3), x = -L / 2 + i * 0.1 + 0.05, z = -0.15 + k * 0.1;
+          if (h < 0.55) { const hh = 0.1 + Math.floor(h * 4) * 0.1; B(0.1, hh, 0.1, h < 0.3 ? 0x4E8A44 : 0x62A050, x, 0.5, z); if (h < 0.22) B(0.1, 0.1, 0.1, pick(fl, i + k), x, 0.5 + hh, z); }
+        }
+        break; }
+      case "hedge": {   // 樹籬：len 長、h 高
+        const L = o.len || 2, H = o.h || 0.8;
+        B(L, H, 0.6, 0x4E8A44, 0, 0, 0, 0, (i, j, k) => { const h = hashI(i, j * 7 + k, o.seed || 5); return (j === Math.round(H / V) - 1 && h < 0.25) ? null : h < 0.3 ? 0x5E9A4E : h < 0.55 ? 0x4E8A44 : h < 0.8 ? 0x447A3C : 0x6AA858; });
+        break; }
+      case "fence": {   // 矮欄杆：len 長、c 顏色、wood 木頭欄杆
+        const L = o.len || 2, fc = o.c || (o.wood ? 0x8A6A4A : 0x2E3238), n = Math.max(2, Math.round(L / 0.6));
+        for (let i = 0; i <= n; i++) B(0.1, 0.9, 0.1, fc, -L / 2 + i * L / n, 0, 0);
+        B(L, 0.1, 0.1, fc, 0, 0.8, 0); B(L, 0.1, 0.1, fc, 0, 0.4, 0);
+        if (!o.wood) for (let x = -L / 2 + 0.15; x < L / 2 - 0.1; x += 0.2) B(0.1, 0.3, 0.1, fc, x, 0.5, 0);
+        break; }
+      case "parasol": {   // 戶外桌：小圓桌、兩張椅子、條紋大陽傘（c 傘色）
+        const pc = o.c || 0xD8402A;
+        B(0.1, 0.7, 0.1, 0x3A3A3E, 0, 0, 0); B(0.7, 0.1, 0.7, 0xF0E8DC, 0, 0.7, 0);
+        for (const sx of [-1, 1]) { B(0.4, 0.1, 0.4, 0x3A3A3E, sx * 0.6, 0.4, 0); B(0.1, 0.4, 0.4, 0x3A3A3E, sx * 0.8, 0.4, 0); B(0.1, 0.4, 0.1, 0x3A3A3E, sx * 0.6, 0, 0); }
+        B(0.1, 1.5, 0.1, 0xE8E0D0, 0, 0.8, 0);
+        B(1.9, 0.1, 1.9, pc, 0, 2.3, 0, 0, (i, j, k) => { const dx = i - 9, dz = k - 9; if (dx * dx + dz * dz > 92) return null; return Math.floor((Math.atan2(dz, dx) + Math.PI) / (Math.PI / 4)) % 2 ? pc : 0xF4F0E4; });
+        B(1.3, 0.1, 1.3, pc, 0, 2.4, 0, 0, (i, j, k) => { const dx = i - 6, dz = k - 6; return dx * dx + dz * dz > 40 ? null : (Math.floor((Math.atan2(dz, dx) + Math.PI) / (Math.PI / 4)) % 2 ? pc : 0xF4F0E4); });
+        B(0.1, 0.2, 0.1, 0xE8E0D0, 0, 2.5, 0);
+        break; }
+      case "cart": {   // 小吃推車：兩個輪子、櫃台、遮陽傘、一顆亮燈（c 顏色）
+        const cc = o.c || 0x3E7A9A;
+        B(1.4, 0.8, 0.7, cc, 0, 0.2, 0, 0, (i, j) => j === 7 ? 0xF4F0E4 : cc);
+        for (const sx of [-0.55, 0.55]) B(0.1, 0.4, 0.4, 0x2A2A2A, sx, 0, 0.35);
+        B(1.5, 0.1, 0.8, 0xD8CBB8, 0, 1.0, 0); B(0.1, 0.1, 0.8, 0x5A4632, -0.85, 0.9, 0);
+        for (let i = 0; i < 4; i++) B(0.2, 0.1, 0.2, pick([0xE8A040, 0xD8402A, 0xF4D890, 0x8A5A3A], i + (o.seed || 0)), -0.45 + i * 0.3, 1.1, 0);
+        B(0.1, 1.2, 0.1, 0x5A4632, 0.6, 1.1, -0.3);
+        B(1.6, 0.1, 1.0, cc, 0.1, 2.3, 0, 0, i => i % 3 ? mix(cc, 0xFFFFFF, 0.2) : 0xF4F0E4);
+        B(0.2, 0.2, 0.2, 0xFFD07A, -0.4, 2.0, 0.3, F_GLOW); B.light(-0.4, 1.9, 0.3, 0xFFB060, 0.5);
+        if (o.steam) for (let i = 0; i < 3; i++) B(0.1, 0.1, 0.1, 0xE8E8EC, -0.2 + i * 0.1, 1.3 + i * 0.15, 0.05 * i);
+        break; }
+      case "blanket": {   // 舊物攤：地上鋪一塊布，擺舊貨（c 布色）
+        const bc = o.c || 0x8A3A34, s = o.seed || 1;
+        B.paint(1.8, 1.3, bc, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? mix(bc, 0xF4E0B0, 0.5) : (i + k) % 6 === 0 ? mix(bc, 0x000000, 0.15) : bc);
+        B(0.3, 0.3, 0.3, 0x9C7A55, -0.6, 0, -0.35);                                     // 木箱
+        B(0.2, 0.3, 0.2, pick([0x5A8AA8, 0xC8A050, 0x8A5A8A], s), -0.15, 0, -0.3); B(0.1, 0.1, 0.1, 0xF4F0E4, -0.15, 0.3, -0.3);   // 花瓶
+        for (let i = 0; i < 4; i++) B(0.3, 0.1, 0.2, pick(BOOKS, i + s), 0.35, i * 0.1, -0.3);                                       // 一疊書
+        B(0.3, 0.2, 0.3, 0x6A5A48, 0.6, 0, 0.3); B(0.1, 0.1, 0.1, 0xD8B04A, 0.6, 0.2, 0.3);                                         // 舊收音機
+        B(0.2, 0.1, 0.2, 0xC8C0B0, -0.4, 0, 0.3); B(0.2, 0.1, 0.2, 0xB8A890, -0.15, 0, 0.35);                                       // 盤子
+        B(0.1, 0.4, 0.1, 0x8A6A4A, 0.1, 0, 0.25); B(0.3, 0.2, 0.3, pick([0xE8D8B0, 0xC88E8E], s + 1), 0.1, 0.4, 0.25);               // 小檯燈
+        break; }
+      case "barrel": B(0.6, 0.9, 0.6, o.c || 0x7A5A3A, 0, 0, 0, 0, (i, j) => j === 1 || j === 7 ? 0x3A3A3E : (i % 2 ? (o.c || 0x7A5A3A) : mix(o.c || 0x7A5A3A, 0x000000, 0.12))); if (o.fire) { B(0.4, 0.1, 0.4, 0xFF8A2A, 0, 0.9, 0, F_GLOW); B(0.2, 0.2, 0.2, 0xFFC84A, 0, 1.0, 0, F_GLOW); B.light(0, 1.2, 0, 0xFF8A3A, 0.7); } else B(0.4, 0.1, 0.4, mix(o.c || 0x7A5A3A, 0xFFFFFF, 0.1), 0, 0.9, 0); break;
+      case "cone": B(0.4, 0.1, 0.4, 0x2A2A2E, 0, 0, 0); B(0.3, 0.2, 0.3, 0xF07A2A, 0, 0.1, 0); B(0.2, 0.2, 0.2, 0xF4F0E4, 0, 0.3, 0); B(0.1, 0.2, 0.1, 0xF07A2A, 0, 0.5, 0); break;
+      case "pallet":
+        B(1.2, 0.2, 1.0, 0xB89A70, 0, 0, 0, 0, (i, j, k) => j === 0 && k % 3 ? null : 0xB89A70);
+        if (o.load !== false) { B(0.5, 0.4, 0.4, 0xC8A878, -0.3, 0.2, -0.2); B(0.4, 0.3, 0.4, 0xD8C8A8, 0.3, 0.2, 0.2); B(0.4, 0.3, 0.3, 0xC8A878, -0.25, 0.6, -0.2); }
+        break;
+      case "scrap": {   // 廢鐵零件堆
+        for (let i = 0; i < 26; i++) { const h = hashI(i, 3, o.seed || 2), x = (hashI(i, 1, 9) - 0.5) * 1.0, z = (hashI(i, 2, 9) - 0.5) * 0.8, y = Math.floor(hashI(i, 4, 9) * (0.5 - Math.abs(x) * 0.6) * 10) / 10; B(0.2 + (h < 0.3 ? 0.1 : 0), 0.1, 0.1 + (h > 0.7 ? 0.1 : 0), h < 0.35 ? 0x8A8E96 : h < 0.6 ? 0xA8643A : h < 0.8 ? 0x5A5E66 : 0xC8B04A, x, Math.max(0, y), z); }
+        B(0.3, 0.3, 0.1, 0xB8903A, 0.2, 0.3, 0, 0, (a, b) => (a === 1 && b === 1) ? null : 0xB8903A);
+        break; }
+      case "neon": {   // 立式霓虹招牌：柱子＋發光看板（c 霓虹色）
+        const nc = o.c || 0xFF5AA8;
+        B(0.1, 2.0, 0.1, 0x2E3238, 0, 0, 0);
+        B(1.0, 0.6, 0.1, 0x1A1C22, 0, 2.0, 0); B(1.0, 0.6, 0.1, nc, 0, 2.0, 0.1, F_GLOW, (i, j) => (i === 0 || j === 0 || i === 9 || j === 5) || (j > 1 && j < 4 && i > 1 && i < 8 && i % 3 !== 1) ? nc : null);
+        B.light(0, 2.3, 0.4, nc, 0.5); break; }
+      case "crystals": {   // 發光水晶群（c 顏色）
+        const cc = o.c || 0x9ADCFF;
+        const sp = [[0, 0, 1.0], [0.25, 0.1, 0.6], [-0.2, 0.15, 0.7], [0.1, -0.2, 0.45], [-0.3, -0.15, 0.35]];
+        for (const [x, z, h] of sp) { B(0.2, h, 0.2, cc, x, 0, z, F_GLOW); B(0.1, 0.1, 0.1, mix(cc, 0xFFFFFF, 0.5), x, h, z, F_GLOW); }
+        B(0.6, 0.1, 0.5, 0x4A4650, 0, 0, 0);
+        B.light(0, 0.8, 0, cc, 1.4); break; }
+      case "stalag": {   // 石筍
+        for (const [x, z, h, w] of [[0, 0, 1.4, 0.3], [0.3, 0.1, 0.8, 0.2], [-0.25, 0.2, 0.6, 0.2], [0.1, -0.25, 0.5, 0.2]]) for (let y = 0; y < h; y += 0.1) { const ww = Math.max(0.1, Math.round(w * (1 - y / h) * 10 + 0.4) / 10); B(ww, 0.1, ww, y / h > 0.7 ? 0x6E6A76 : 0x5A5662, x, y, z); }
+        break; }
+      case "shrooms": {   // 發光蘑菇
+        for (let i = 0; i < 5; i++) { const x = (hashI(i, 1, o.seed || 4) - 0.5) * 0.6, z = (hashI(i, 2, o.seed || 4) - 0.5) * 0.5, h = 0.1 + Math.floor(hashI(i, 3, 4) * 3) * 0.1; B(0.1, h, 0.1, 0xD8D0C0, x, 0, z); B(0.2, 0.1, 0.2, o.c || 0x8AF0C8, x, h, z, F_GLOW); }
+        B.light(0, 0.4, 0, o.c || 0x8AF0C8, 0.7); break; }
+      case "boat": {   // 小木船（放在水面上，沿 z 長 2.2 公尺）
+        const bc = o.c || 0x8A5A3A, dk = mix(bc, 0x000000, 0.3);
+        for (let k = 0; k < 22; k++) {
+          const z = -1.05 + k * 0.1, hw = Math.max(1, Math.round((0.45 - Math.pow(Math.abs(z) / 1.1, 2) * 0.35) / V));
+          B(0.1, 0.1, 0.1, dk, 0, 0, z);
+          for (let i = -hw + 1; i < hw; i++) B(0.1, 0.1, 0.1, dk, i * V, 0, z);
+          for (const sx of [-hw, hw]) B(0.1, 0.3, 0.1, k % 6 === 0 ? dk : bc, sx * V, 0, z);
+          if (k === 0 || k === 21) for (let i = -hw; i <= hw; i++) B(0.1, 0.3, 0.1, bc, i * V, 0, z);
+        }
+        B(0.7, 0.1, 0.2, mix(bc, 0xFFFFFF, 0.15), 0, 0.2, 0.2);
+        B(0.1, 0.1, 1.4, 0xC8B088, 0.5, 0.3, -0.1); B(0.1, 0.1, 1.4, 0xC8B088, -0.5, 0.3, -0.1);
+        break; }
+      case "reeds": for (let i = 0; i < 14; i++) { const x = (hashI(i, 1, o.seed || 6) - 0.5) * 0.9, z = (hashI(i, 2, o.seed || 6) - 0.5) * 0.5, h = 0.4 + Math.floor(hashI(i, 3, 6) * 5) * 0.1; B(0.1, h, 0.1, i % 3 ? 0x6A8A48 : 0x8A9A58, x, 0, z); if (i % 4 === 0) B(0.1, 0.2, 0.1, 0x7A5A3A, x, h, z); } break;
+      case "lily": for (let i = 0; i < 6; i++) { const x = (hashI(i, 1, o.seed || 2) - 0.5) * (o.w || 1.6), z = (hashI(i, 2, o.seed || 2) - 0.5) * (o.d || 1.0); B(0.2, 0.1, 0.2, 0x5A9A4E, x, 0, z, F_NOAO); if (i % 3 === 0) B(0.1, 0.1, 0.1, 0xF2B5C9, x, 0.1, z, F_NOAO); } break;
+      case "bollard": B(0.2, 0.7, 0.2, o.c || 0x3A3E46, 0, 0, 0); B(0.2, 0.1, 0.2, 0xD8B04A, 0, 0.5, 0); break;
+      case "mailbox": B(0.1, 0.8, 0.1, 0x2E3238, 0, 0, 0); B(0.4, 0.5, 0.4, o.c || 0x2E7A4A, 0, 0.8, 0); B(0.4, 0.1, 0.4, mix(o.c || 0x2E7A4A, 0x000000, 0.2), 0, 1.3, 0); B(0.2, 0.1, 0.1, 0x1A1A1A, 0, 1.1, 0.2); break;
+      case "phonebooth": {
+        const pc = o.c || 0xC0302A;
+        B(0.9, 2.3, 0.9, pc, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (j > 6 && j < 20 && (i > 1 && i < ni - 2 || k > 1 && k < nk - 2) && (k === nk - 1 || i === 0 || i === ni - 1)) ? ((j % 4 === 0 || i % 3 === 0) ? pc : 0xCFE8F0) : (i > 0 && i < ni - 1 && k > 0 && k < nk - 1 && j > 0 && j < nj - 1) ? null : pc);
+        B(1.0, 0.1, 1.0, pc, 0, 2.3, 0); B(0.6, 0.2, 0.1, 0xF4F0E4, 0, 2.05, 0.46, F_GLOW); B.light(0, 1.8, 0, 0xFFE6B0, 0.4);
+        break; }
+      case "shelter": {   // 候車亭：頂棚、背板、長椅（len 長、c 顏色）
+        const L = o.len || 3, sc = o.c || 0x3A5A7A;
+        for (const sx of [-L / 2 + 0.05, L / 2 - 0.05]) B(0.1, 2.3, 0.1, sc, sx, 0, -0.45);
+        B(L + 0.2, 0.1, 1.3, sc, 0, 2.3, -0.1); B(L + 0.2, 0.1, 1.3, mix(sc, 0xFFFFFF, 0.3), 0, 2.2, -0.1, 0, (i, j, k) => k === 12 ? 0xFFE6A8 : null);
+        B(L - 0.2, 1.4, 0.1, 0xCFE8F0, 0, 0.6, -0.5, 0, (i, j) => i % 10 === 0 || j === 0 ? sc : 0xCFE8F0);
+        B(L - 0.4, 0.1, 0.4, 0x8A6A4A, 0, 0.45, -0.25); for (const sx of [-L / 2 + 0.4, L / 2 - 0.4]) B(0.1, 0.45, 0.3, sc, sx, 0, -0.25);
+        B(0.8, 1.0, 0.1, 0xF4F0E4, L / 2 - 0.6, 1.0, -0.44, F_GLOW, (i, j) => j % 3 === 0 ? 0x5A7A9A : 0xF4F0E4);
+        B.light(0, 2.0, 0, 0xFFE6B0, 0.5); break; }
+      case "ticket": B(0.6, 1.5, 0.5, o.c || 0x4A6E8A, 0, 0, 0); B(0.4, 0.3, 0.1, 0x9ADCFF, 0, 1.0, 0.25, F_GLOW); B(0.2, 0.1, 0.1, 0x1A1A1A, 0, 0.6, 0.25); B(0.3, 0.1, 0.1, 0xF4D35E, 0, 1.4, 0.25); break;
+      case "luggage": B(0.4, 0.6, 0.3, o.c || 0x8A3A34, 0, 0, 0); B(0.2, 0.1, 0.1, 0x2A2A2A, 0, 0.6, 0); B(0.3, 0.4, 0.3, 0x3A5A7A, 0.4, 0, 0.05); B(0.4, 0.3, 0.3, 0xC8A050, 0.05, 0, 0.4); break;
+      case "arch": {   // 入口拱門＋名牌（w 寬、c 顏色）
+        const AW = o.w || 3, ac = o.c || 0x5A3B26;
+        for (const sx of [-AW / 2, AW / 2]) { B(0.3, 2.8, 0.3, ac, sx, 0, 0); B(0.4, 0.2, 0.4, mix(ac, 0x000000, 0.2), sx, 0, 0); }
+        B(AW + 0.6, 0.2, 0.4, ac, 0, 2.8, 0); B(AW + 0.2, 0.1, 0.3, mix(ac, 0xFFFFFF, 0.2), 0, 3.0, 0);
+        B(1.4, 0.4, 0.1, o.sign || 0xE8D8B0, 0, 2.35, 0.2, 0, (i, j) => (j === 1 || j === 2) && i > 1 && i < 12 && i % 3 ? mix(ac, 0x000000, 0.3) : (o.sign || 0xE8D8B0));
+        if (o.lamps) for (const sx of [-AW / 2, AW / 2]) { B(0.2, 0.3, 0.2, 0xFF7A4A, sx, 2.4, 0.3, F_GLOW); B.light(sx, 2.4, 0.4, 0xFFA060, 0.4); }
+        break; }
+      case "kiosk": {   // 小亭子（賣報、賣花、賣票）：c 顏色
+        const kc = o.c || 0x2E6A5A;
+        B(1.4, 1.0, 1.0, kc, 0, 0, 0); B(1.4, 0.1, 1.2, 0xD8CBB8, 0, 1.0, 0.1);
+        for (const [sx, sz] of [[-0.65, -0.45], [0.65, -0.45], [-0.65, 0.45], [0.65, 0.45]]) B(0.1, 1.2, 0.1, kc, sx, 1.1, sz);
+        B(1.7, 0.1, 1.4, kc, 0, 2.3, 0.05); B(1.3, 0.2, 1.0, mix(kc, 0xFFFFFF, 0.2), 0, 2.4, 0.05);
+        B(1.2, 0.3, 0.1, 0xF4F0E4, 0, 1.95, 0.5, F_GLOW, (i, j) => j === 1 && i > 1 && i < 10 && i % 2 ? kc : 0xF4F0E4);
+        for (let i = 0; i < 4; i++) B(0.2, 0.2, 0.1, pick(o.goods || [0xF07A9A, 0xF4D35E, 0x9ADCFF, 0xF4F0E4], i), -0.45 + i * 0.3, 1.1, 0.3);
+        B.light(0, 1.9, 0.6, 0xFFE0B0, 0.4); break; }
+      case "lamp2": {   // 雙頭鑄鐵路燈（歐式）
+        B(0.2, 0.3, 0.2, 0x2E3238, 0, 0, 0); B(0.1, 2.6, 0.1, 0x2E3238, 0, 0.3, 0); B(1.0, 0.1, 0.1, 0x2E3238, 0, 2.7, 0);
+        for (const sx of [-0.45, 0.45]) { B(0.1, 0.1, 0.1, 0x2E3238, sx, 2.6, 0); B(0.3, 0.3, 0.3, 0xFFE6A8, sx, 2.25, 0, F_GLOW); B(0.3, 0.1, 0.3, 0x2E3238, sx, 2.55, 0); B.light(sx, 2.3, 0, 0xFFB060, 0.45); }
+        break; }
+      case "lantpost": {   // 燈籠柱（中式、日式）：木柱上掛一個紅燈籠
+        const lc = o.c || 0xD8402A;
+        B(0.2, 2.4, 0.2, 0x5A3B26, 0, 0, 0); B(0.6, 0.1, 0.1, 0x5A3B26, 0.2, 2.3, 0);
+        B(0.3, 0.4, 0.3, lc, 0.4, 1.8, 0, F_GLOW, (i, j) => j === 0 || j === 3 ? 0x2A1E16 : lc); B(0.1, 0.1, 0.1, 0x2A1E16, 0.4, 2.2, 0);
+        B.light(0.4, 1.9, 0, 0xFF8A4A, 0.45); break; }
+      case "signpost": {   // 路標：幾片指向不同方向的木牌
+        B(0.1, 2.0, 0.1, 0x5A4632, 0, 0, 0);
+        [[0.3, 1.8, 0xE8D8B0], [-0.3, 1.55, 0xC8A878], [0.25, 1.3, 0xD8C8A0]].forEach(([dx, y, cc]) => B(0.6, 0.2, 0.1, cc, dx, y, 0.05, 0, (i, j) => i === (dx > 0 ? 5 : 0) && j === 1 ? null : cc));
+        break; }
+      case "flowerbed": {   // 花圃：一片低矮的花（w、d 大小，fl 花色）
+        const fw = o.w || 2, fd = o.d || 1.2, fl = o.fl || [0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8, 0xF0A04A];
+        B.paint(fw, fd, 0x5A4030, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? 0xA8A090 : 0x5A4030);
+        B(fw, 0.1, fd, 0xA8A090, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => (i === 0 || k === 0 || i === ni - 1 || k === nk - 1) ? 0xB8B0A0 : null);
+        const ni = Math.round(fw / V), nk = Math.round(fd / V);
+        for (let i = 1; i < ni - 1; i++) for (let k = 1; k < nk - 1; k++) {
+          const h = hashI(i, k, o.seed || 8); if (h > 0.62) continue;
+          const x = -fw / 2 + (i + 0.5) * V, z = -fd / 2 + (k + 0.5) * V, band = Math.floor((i + k * 0.5) / 4);
+          B(0.1, 0.1 + (h < 0.2 ? 0.1 : 0), 0.1, 0x4E8A44, x, 0, z);
+          if (h < 0.34) B(0.1, 0.1, 0.1, pick(fl, band + (o.seed || 0)), x, h < 0.2 ? 0.2 : 0.1, z);
+        }
+        break; }
+      case "pond": {   // 小池塘：石頭圍邊、水面、幾片荷葉（w、d）
+        const pw = o.w || 2.4, pd = o.d || 1.6;
+        B.paint(pw, pd, 0x3E7A9A, 0, 0, (i, j, k, ni, nj, nk) => { const ex = (i + 0.5) / ni * 2 - 1, ez = (k + 0.5) / nk * 2 - 1, r = ex * ex + ez * ez; return r > 1 ? null : r > 0.72 ? 0x9A9488 : hashI(i, k, 3) < 0.1 ? 0x5AA8C8 : 0x3E7A9A; }, F_WATER);
+        B(pw, 0.1, pd, 0x9A9488, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => { const ex = (i + 0.5) / ni * 2 - 1, ez = (k + 0.5) / nk * 2 - 1, r = ex * ex + ez * ez; return r > 1 || r < 0.72 ? null : hashI(i, k, 4) < 0.5 ? 0xA8A498 : 0x8A8478; });
+        for (let i = 0; i < 4; i++) { const a = i * 1.7 + (o.seed || 0), x = Math.cos(a) * pw * 0.22, z = Math.sin(a) * pd * 0.2; B(0.2, 0.1, 0.2, 0x5A9A4E, x, -0.05, z, F_NOAO); if (i === 1) B(0.1, 0.1, 0.1, 0xF2B5C9, x, 0.05, z, F_NOAO); }
+        break; }
+      case "bridge": {   // 小拱橋（l 長，沿 z）：木頭橋面、兩邊扶手；可以走上去
+        const L = o.l || 2.4, n = Math.round(L / V);
+        for (let k = 0; k < n; k++) { const z = -L / 2 + (k + 0.5) * V, t = k / (n - 1), y = Math.round(Math.sin(t * Math.PI) * 3) * V; B(1.2, 0.1, 0.1, k % 2 ? 0x8A6A4A : 0x7A5A3A, 0, y + 0.1, z, F_DECK); if (k % 4 === 0) for (const sx of [-0.55, 0.55]) B(0.1, 0.6, 0.1, 0x6A4A30, sx, y + 0.1, z, F_DECK); for (const sx of [-0.55, 0.55]) B(0.1, 0.1, 0.1, 0x6A4A30, sx, y + 0.7, z, F_DECK); }
+        break; }
+      case "pavilion": {   // 涼亭：四根柱子、兩層屋頂、中間長椅（c 屋頂色）
+        const rc = o.c || 0x3A5A4A, S = 2.4;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(0.2, 2.4, 0.2, 0x8A3A2A, sx * S / 2, 0, sz * S / 2);
+        for (let l = 0; l < 4; l++) B(S + 0.8 - l * 0.6, 0.15, S + 0.8 - l * 0.6, l % 2 ? mix(rc, 0xFFFFFF, 0.1) : rc, 0, 2.4 + l * 0.15, 0);
+        B(0.2, 0.3, 0.2, 0xD8B04A, 0, 3.0, 0);
+        for (const sz of [-1, 1]) { B(S - 0.4, 0.1, 0.4, 0x8A6A4A, 0, 0.45, sz * (S / 2 - 0.3)); B(0.1, 0.45, 0.3, 0x5A3B26, -S / 2 + 0.4, 0, sz * (S / 2 - 0.3)); B(0.1, 0.45, 0.3, 0x5A3B26, S / 2 - 0.4, 0, sz * (S / 2 - 0.3)); }
+        B(0.2, 0.2, 0.2, 0xFFD07A, 0, 2.2, 0, F_GLOW); B.light(0, 2.1, 0, 0xFFB060, 0.5);
+        break; }
+      case "tram": {   // 停靠的路面電車（沿 x 長 o.len 公尺，c 車身色）
+        const L = o.len || 5, tc = o.c || 0xC8A050;
+        B(L, 0.4, 2.0, 0x3A3A3E, 0, 0.1, 0);
+        B(L, 2.0, 2.0, tc, 0, 0.5, 0, 0, (i, j, k, ni, nj, nk) => (j >= 9 && j <= 15 && (k === 0 || k === nk - 1) && i % 8 > 0 && i % 8 < 7) ? 0xCFE8F0 : j === 8 ? 0xF4F0E4 : j < 4 ? mix(tc, 0x000000, 0.25) : tc);
+        B(L - 0.2, 0.2, 1.8, 0x8A8680, 0, 2.5, 0, 0, (i, j, k) => k % 6 === 0 ? 0x7A7670 : 0x8A8680); B(0.1, 0.6, 0.1, 0x2A2A2E, 0, 2.7, 0); B(1.0, 0.1, 0.1, 0x2A2A2E, 0, 3.3, 0);
+        for (const sx of [-L / 2 + 0.6, L / 2 - 0.6]) for (const sz of [-0.85, 0.85]) B(0.4, 0.3, 0.1, 0x2A2A2A, sx, 0, sz);
+        B(0.4, 0.3, 0.1, 0xFFE6A8, L / 2 - 0.05, 0.9, 0, F_GLOW);
+        break; }
+      case "clockpost": B(0.3, 0.3, 0.3, 0x2E3238, 0, 0, 0); B(0.1, 2.4, 0.1, 0x2E3238, 0, 0.3, 0); B(0.6, 0.6, 0.3, 0x2E3238, 0, 2.6, 0); for (const sz of [-0.16, 0.16]) B(0.4, 0.4, 0.1, 0xF4ECDC, 0, 2.7, sz, 0, (i, j) => (i === 1 && j >= 1) || (j === 2 && i >= 2) ? 0x2A2420 : 0xF4ECDC); break;
+      case "puddle": B.paint(o.w || 1.0, o.d || 0.6, 0x4A5A6A, 0, 0, (i, j, k, ni, nj, nk) => { const ex = (i + 0.5) / ni * 2 - 1, ez = (k + 0.5) / nk * 2 - 1; return ex * ex + ez * ez > 1 - hashI(i, k, 7) * 0.3 ? null : hashI(i, k, 2) < 0.12 ? 0x7A8A9A : 0x4A5A6A; }); break;
+      case "manhole": B.paint(0.7, 0.7, 0x4A4E56, 0, 0, (i, j, k) => { const dx = i - 3, dz = k - 3; return dx * dx + dz * dz > 10 ? null : (dx * dx + dz * dz > 6 || (dx + dz) % 2 === 0) ? 0x3A3E46 : 0x55595F; }); break;
+      case "stage": {   // 小舞台（表演廣場）：木地板＋前緣燈
+        const sw = o.w || 5, sd = o.d || 2.4;
+        B(sw, 0.4, sd, 0x5A4632, 0, 0, 0, F_DECK, (i, j, k, ni, nj, nk) => j === nj - 1 ? (k % 2 ? 0x7A5A3A : 0x6A4A30) : 0x3A2E26);
+        for (let x = -sw / 2 + 0.3; x < sw / 2; x += 0.6) B(0.1, 0.1, 0.1, 0xFFE6A8, x, 0.3, sd / 2 + 0.05, F_GLOW);
+        B.light(0, 1.0, sd / 2 + 0.5, 0xFFC890, 0.7); break; }
+      case "colonnade": {   // 騎樓：一排柱子撐著的頂棚（沿 x 長 len、深 d），後面一道店面牆（c 柱色、wall 牆色）
+        const L = o.len || 6, Dp = o.d || 2.2, cc = o.c || 0xD8C8A8, wc = o.wall || 0xC8B498, n = Math.max(2, Math.round(L / 2.2));
+        B(L, 3.0, 0.2, wc, 0, 0, -Dp / 2, 0, (i, j) => j < 2 ? mix(wc, 0x000000, 0.25) : (j > 8 && j < 24 && i % 22 > 3 && i % 22 < 18) ? (j % 5 === 0 || i % 22 === 10 ? mix(wc, 0x000000, 0.3) : 0xE8D8B0) : (j === 26 ? mix(wc, 0x000000, 0.12) : wc));
+        for (let i = 0; i <= n; i++) { const x = -L / 2 + 0.15 + i * (L - 0.3) / n; B(0.3, 3.0, 0.3, cc, x, 0, Dp / 2 - 0.15); B(0.4, 0.2, 0.4, mix(cc, 0x000000, 0.12), x, 2.8, Dp / 2 - 0.15); }
+        B(L + 0.2, 0.3, Dp + 0.2, mix(cc, 0x000000, 0.08), 0, 3.0, 0); B(L + 0.4, 0.1, Dp + 0.4, mix(cc, 0x000000, 0.2), 0, 3.3, 0);
+        for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * L / n; B(0.2, 0.1, 0.2, 0xFFE6A8, x, 2.9, 0, F_GLOW); B.light(x, 2.7, 0.2, 0xFFC080, 0.35); }
+        if (o.signs) for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * L / n; B(1.4, 0.4, 0.1, pick(o.signs, i), x, 2.35, -Dp / 2 + 0.15, 0, (a, b) => (b === 1 || b === 2) && a > 1 && a < 12 && a % 3 ? 0xF4F0E4 : pick(o.signs, i)); }
+        break; }
+      case "birds": for (let i = 0; i < (o.n || 4); i++) { const x = (hashI(i, 1, o.seed || 3) - 0.5) * 1.4, z = (hashI(i, 2, o.seed || 3) - 0.5) * 1.0, c0 = pick([0x8A8E96, 0x9A9EA6, 0x6E727A], i); B(0.2, 0.1, 0.1, c0, x, 0, z); B(0.1, 0.1, 0.1, c0, x + 0.1, 0.1, z); B(0.1, 0.1, 0.1, 0x4A7A6A, x + 0.1, 0.1, z + 0.05); } break;
       case "stall": {   // 夜市攤位
         const cc = c || 0xD8402A;
         B(1.2, 0.8, 0.6, 0x8A6A4A, 0, 0, 0); B(1.3, 0.1, 0.7, 0xD8CBB8, 0, 0.8, 0);
@@ -552,7 +744,7 @@
         for (let i = 0; i < 3; i++) B(0.2, 0.1, 0.2, pick([0xE8A040, 0xF2B5C9, 0xD8402A, 0xF4D890], i + (o.seed || 0)), -0.35 + i * 0.35, 0.9, 0);
         B(0.2, 0.2, 0.2, 0xFF7A4A, -0.6, 1.7, 0.3, F_GLOW); B(0.2, 0.2, 0.2, 0xFF7A4A, 0.6, 1.7, 0.3, F_GLOW);
         B.light(0, 1.6, 0.4, 0xFFA060, 0.6); break; }
-      case "lanterns": for (let i = 0; i < 8; i++) B(0.2, 0.2, 0.2, i % 2 ? 0xFF7A4A : 0xFFB04A, -1.5 + i * 0.43, 2.4 - (i % 2) * 0.1, 0, F_GLOW); break;
+      case "lanterns": { const n = o.n || 8, L = (n - 1) * 0.43; for (let i = 0; i < n; i++) B(0.2, 0.2, 0.2, o.c ? (i % 2 ? o.c : mix(o.c, 0xFFFFFF, 0.3)) : (i % 2 ? 0xFF7A4A : 0xFFB04A), -L / 2 + i * 0.43, (o.y || 2.4) - (i % 2) * 0.1, 0, F_GLOW); if (o.n) B.light(0, (o.y || 2.4) - 0.2, 0, o.c || 0xFF9A4A, 0.5); break; }
       case "platform": B(o.w || 3, 0.4, o.d || 1.2, 0xA8A498, 0, 0, 0, 0, (i, j, k, ni, nj, nk) => k === nk - 1 ? 0xF4D35E : 0xA8A498); break;
       case "rails": for (const z of [-0.25, 0.25]) B(o.w || 3, 0.1, 0.1, 0x6A6E78, 0, 0.1, z); for (let i = 0; i < 8; i++) B(0.2, 0.1, 0.8, 0x6A4A30, -1.4 + i * 0.4, 0, 0); break;
       case "clocktower": if (o.big) {   // 鐘塔廣場正中間的大鐘塔（真實大小，約 15 公尺高）
@@ -641,14 +833,70 @@
     return (Math.round(ar + (br - ar) * k) << 16) | (Math.round(ag + (bg - ag) * k) << 8) | Math.round(ab + (bb - ab) * k);
   }
 
+  // 平滑的雜訊（0～1）：s 格一個控制點，雙線性內插，給地面做大塊的深淺變化
+  function vnoise(x, z, s, seed) {
+    const gx = Math.floor(x / s), gz = Math.floor(z / s), fx = x / s - gx, fz = z / s - gz;
+    const a = hashI(gx, gz, seed), b = hashI(gx + 1, gz, seed), c = hashI(gx, gz + 1, seed), d = hashI(gx + 1, gz + 1, seed);
+    const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+  }
+  /* 戶外地面（v3.29）：大塊深淺、石板一塊一塊不同色、磚縫、草地有斑塊和小野花、柏油有補丁和裂縫 */
   const GROUND = {
-    grass: (x, z, h) => h < 0.33 ? 0x6EA858 : h < 0.66 ? 0x62A050 : h < 0.97 ? 0x78B060 : 0xF4D35E,
-    stone: (x, z, h) => ((x >> 1) + (z >> 1)) % 2 ? (h < 0.5 ? 0xB8B0A0 : 0xACA494) : (h < 0.5 ? 0xC4BCAC : 0xB0A898),
-    tile: (x, z, h) => (x % 4 === 0 || z % 4 === 0) ? 0x9A9488 : (h < 0.5 ? 0xC8C0B0 : 0xBEB6A6),
-    cave: (x, z, h) => h < 0.3 ? 0x4A4650 : h < 0.7 ? 0x55515C : 0x5E5A66,
+    grass: (x, z, h) => {
+      const n = vnoise(x, z, 9, 11), m = vnoise(x, z, 3, 12);
+      if (h > 0.992) return pick([0xF4D35E, 0xFFFFFF, 0xF2B5C9], Math.floor(h * 1000));
+      const base = n < 0.35 ? 0x5E9A4A : n < 0.7 ? 0x68A452 : 0x74AE5C;
+      return m < 0.18 ? mix(base, 0x8A9A50, 0.45) : h < 0.3 ? mix(base, 0x000000, 0.06) : h > 0.8 ? mix(base, 0xFFFFFF, 0.06) : base;
+    },
+    stone: (x, z, h) => {   // 錯縫的長方石板，每塊一個色調，縫是深灰
+      const row = Math.floor(z / 3), off = row % 2 ? 2 : 0, col = Math.floor((x + off) / 4);
+      if (z % 3 === 0 || (x + off) % 4 === 0) return 0x8A8478;
+      const t = hashI(col, row, 21), moss = vnoise(x, z, 7, 22) < 0.16;
+      const c = t < 0.3 ? 0xB8B0A0 : t < 0.6 ? 0xC4BCAC : t < 0.85 ? 0xACA494 : 0xA8A090;
+      return moss ? mix(c, 0x6E8A50, 0.35) : h < 0.15 ? mix(c, 0x000000, 0.07) : c;
+    },
+    tile: (x, z, h) => {   // 40 公分方磚，偶爾一塊深色點綴，磚縫淺灰
+      if (x % 4 === 0 || z % 4 === 0) return 0x9A9488;
+      const tx = Math.floor(x / 4), tz = Math.floor(z / 4), t = hashI(tx, tz, 31);
+      if ((tx + tz) % 5 === 0 && (tx - tz) % 3 === 0) return 0x8E7A68;
+      const c = t < 0.4 ? 0xC8C0B0 : t < 0.8 ? 0xBEB6A6 : 0xD0C8B8;
+      return h < 0.1 ? mix(c, 0x000000, 0.05) : c;
+    },
+    cave: (x, z, h) => { const n = vnoise(x, z, 6, 41); const c = n < 0.3 ? 0x45414C : n < 0.65 ? 0x524E59 : 0x5C5864; return h < 0.08 ? 0x3A3842 : h > 0.95 ? mix(c, 0x6A90A8, 0.25) : c; },
     plank: (x, z, h) => z % 3 === 0 ? 0x6E4E34 : (h < 0.5 ? 0x9A7450 : 0x8E6A48),
-    asphalt: (x, z, h) => h < 0.5 ? 0x5A5E66 : 0x62666E
+    asphalt: (x, z, h) => {
+      const n = vnoise(x, z, 8, 51), patch = vnoise(x, z, 14, 52) > 0.78;
+      const crack = vnoise(x * 0.5 + z * 0.9, z * 0.5 - x * 0.3, 5, 53);
+      if (Math.abs(crack - 0.5) < 0.012) return 0x3E4248;
+      const c = patch ? 0x50545C : n < 0.4 ? 0x5A5E66 : n < 0.75 ? 0x60646C : 0x666A72;
+      return h < 0.2 ? mix(c, 0x000000, 0.06) : h > 0.9 ? mix(c, 0xFFFFFF, 0.06) : c;
+    }
   };
+  const CURB = { stone: 0xA8A49C, tile: 0xB0ACA2, asphalt: 0x9A9890, grass: 0x9A9488 };
+  /* 戶外地面的小東西（家具都擺好之後）：草地長草叢和小花、石板路上幾片落葉、洞穴地上小石頭；
+   * 只長在沒被家具、步道、水面蓋到的地面，都在 20 公分以下（不擋路） */
+  function groundLife(G, th) {
+    const gnd = th._gnd; if (!gnd) return;
+    const g = th.ground || "grass", sd = th.seed || 3;
+    for (const [k, c0] of gnd) {
+      const [x, z] = k.split(",").map(Number), v = G.get(x, -1, z);
+      if (!v || v.c !== c0 || G.has(x, 0, z) || G.has(x, 1, z)) continue;
+      const h = hashI(x, z, sd + 77);
+      if (g === "grass") {
+        const n = vnoise(x, z, 5, sd + 3);
+        if (h < 0.035 + n * 0.05) { G.set(x, 0, z, h < 0.02 ? 0x4E8A44 : 0x7AB05E, F_NOAO); if (h < 0.012) G.set(x, 1, z, 0x5E9A4E, F_NOAO); }
+        else if (h > 0.996) { G.set(x, 0, z, 0x4E8A44, F_NOAO); G.set(x, 1, z, pick([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8], x + z), F_NOAO); }
+      } else if (g === "stone" || g === "tile") {
+        if (h < 0.006) v.c = pick([0xC8743A, 0xD89A4A, 0x9A5A3A], x * 3 + z);           // 落葉
+        else if (h > 0.997 && vnoise(x, z, 7, 22) < 0.2) G.set(x, 0, z, 0x5E8A44, F_NOAO);   // 石縫裡的小草
+      } else if (g === "asphalt") {
+        if (h < 0.004) v.c = pick([0xB8743A, 0xD8D0C0, 0x8A6A4A], x + z * 5);            // 落葉、紙屑
+      } else if (g === "cave") {
+        if (h < 0.01) G.set(x, 0, z, h < 0.005 ? 0x6E6A76 : 0x3E3A44, F_NOAO);
+        else if (h > 0.9985) { G.set(x, 0, z, 0x7AC8E8, F_NOAO | F_GLOW); }                  // 地上的小螢光
+      }
+    }
+  }
   /* ── 房間的殼：地板、兩面牆、窗 ── */
   function shell(G, W, D, th) {
     const nx = Math.round(W / V), nz = Math.round(D / V), x0 = -Math.round(W / 2 / V), z0 = -Math.round(D / 2 / V), H = th.outdoor ? 0 : (th.ceil ? Math.round(th.ceil / V) : 26);
@@ -658,13 +906,27 @@
     const fl = th.floor || [0xB07D52, 0xA06F47, 0xB98858], seam = th.seam || 0x7E5636;
     for (let x = -2; x < nx; x++) for (let z = -2; z < nz; z++) {
       let c;
-      if (th.outdoor) { const h = hashI(x, z, 5), gf = GROUND[th.ground || "grass"] || GROUND.grass; c = gf(x, z, h); }
+      if (th.outdoor) {
+        const h = hashI(x, z, 5), g = th.ground || "grass", gf = GROUND[g] || GROUND.grass; c = gf(x, z, h);
+        // 外圍一圈路緣石（草地是一圈小石頭），讓地點有個邊
+        const edge = Math.min(x, z, nx - 1 - x, nz - 1 - z);
+        if (CURB[g] && edge <= 1 && !th.noCurb) c = edge === 0 ? mix(CURB[g], 0x000000, 0.12) : (g === "grass" && h < 0.3 ? 0x6E8A50 : CURB[g]);
+      }
       else c = floorPat(th.floorPat, x, z, fl, seam);
       if (!th.outdoor && inCut(x, z)) continue;
       G.set(x0 + x, -1, z0 + z, c, F_NOAO);
       G.set(x0 + x, -2, z0 + z, th.outdoor ? 0x7A5A3A : 0x6E4A30, F_NOAO);
     }
-    if (th.outdoor) return;
+    if (th.outdoor) {
+      // 路緣石凸起一格（10 公分，不擋路）；草地不凸。夜市在小鎮上擺在馬路上（noFloor）就不做
+      const g = th.ground || "grass";
+      if (CURB[g] && g !== "grass" && !th.noCurb && !th.noFloor) for (let x = 0; x < nx; x++) for (let z = 0; z < nz; z++) {
+        if (Math.min(x, z, nx - 1 - x, nz - 1 - z) !== 0) continue;
+        G.set(x0 + x, 0, z0 + z, (x + z) % 6 < 3 ? CURB[g] : mix(CURB[g], 0x000000, 0.06), F_NOAO);
+      }
+      th._gnd = new Map(); for (let x = 2; x < nx - 2; x++) for (let z = 2; z < nz - 2; z++) { const v = G.get(x0 + x, -1, z0 + z); if (v) th._gnd.set((x0 + x) + "," + (z0 + z), v.c); }
+      return;
+    }
     const wall = th.wall, wall2 = th.wall2 || mix(th.wall, 0x000000, 0.06), wain = th.wain || 0x82593A, trim = th.trim || 0x5A3B26, cap = th.cap || mix(th.wall, 0xFFFFFF, 0.25);
     const wy = th.wainH != null ? th.wainH : 8, wp = th.wallPat, wc3 = th.wall3 || mix(wall, 0xFFFFFF, 0.3);
     const paper = (u, y, base) => wallPat(wp, u, y, base, wc3);
@@ -1291,7 +1553,7 @@
       withFK(() => {
         let [x, z] = place(u, v);
         if (theme.cut && !theme.outdoor && x > W / 2 - theme.cut[0] - 0.2 && z < -D / 2 + theme.cut[1]) z = -D / 2 + theme.cut[1] + 0.12;
-        if (auto && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
+        if (auto && !o.dy && !ONTOP.test(type) && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
           const p = nudge(ctx, type, o, x, z);
           if (p) { x = p[0]; z = p[1]; }
           else if (!/^(bed|hammock|stairs)$/.test(type) || !last()) return false;   // 附近都沒位置：寧可不放也不要卡在一起
@@ -1318,6 +1580,7 @@
       if (!theme.outdoor && placed.length && placed[placed.length - 1][4] === i) companions(ctx, placed[placed.length - 1], putItem, theme);
     });
     const out = [].concat(...res);
+    if (theme.outdoor) groundLife(G, theme);
     const occ = occupancy(G, W, D);
     // 娃娃屋：家具擺好之後才補右牆、前牆（不影響擺放和走路的格子），四面牆分開成網格，擋到鏡頭的那面可以變透明
     const walls0 = theme.outdoor ? null : outerWalls(G, W, D, theme);
@@ -1348,6 +1611,8 @@
     }
     vfurn(type, o, B, colOf(o.c, type), {});
   }
+  // 本來就疊在別的東西上的（軌道上的電車、水上的船和荷葉、地上的鴿子和水窪）：不要因為「跟別的東西重疊」被挪走
+  const ONTOP = /^(tram|boat|lily|birds|puddle|manhole)$/;
   /* 戶外沒有牆和天花板：掛在半空的東西要有東西撐著。
    * "string"：燈籠串、燈泡串、小旗子 → 兩端各一根柱子撐到繩子的高度；"wall"：掛牆的時鐘、公布欄、塗鴉板、齒輪 → 底下兩根腳 */
   const PROP = { lanterns: "string", lights: "string", bunting: "string", stars: "string", clock: "wall", board: "wall", graffiti: "wall", gears: "wall", butterflies: "wall", banners: "wall", herbs: "wall", dryplant: "wall", map: "wall", poster: "wall" };

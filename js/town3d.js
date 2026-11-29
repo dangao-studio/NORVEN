@@ -3209,7 +3209,7 @@
     const [W, D] = F.size || roomSize(id);
     const spec = ov ? ov.items : (F.items || []), th = Object.assign({}, roomTheme(id, F), ov && ov.theme || {});
     th.seed = th.seed || [...(id + 0)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 100003, 7);
-    th.noNudge = !!ov; th.pendant = false;
+    th.noNudge = !!ov; th.pendant = false; th.noFloor = !!F.noFloor;   // 夜市在小鎮上沒有地板：路緣石也不做
     const place = (u, v) => [-W / 2 + 0.35 + u * (W - 0.7), -D / 2 + 0.1 + v * (D - 0.5)];
     const vr = N.voxRoom.build(T, W, D, spec, th, place, colOf, { noMesh: true });
     // 夜市擺在馬路上：小鎮上不要平台的地板，只留攤子
@@ -3383,7 +3383,7 @@
     // 室內：只有一盞主燈（天花板吊燈），白天多一點窗外的柔光；只點蠟燭的房間只靠蠟燭；戶外才有太陽
     RM.sun.intensity = out ? (dark ? 0 : 0.65 * (1 - nf) + 0.05) : dark ? 0 : 0.25 * (1 - nf);
     RM.sun.castShadow = !!out && !dark;
-    RM.hemi.intensity = dark ? 0.14 : out ? 0.75 * (1 - nf) + 0.22 : 0.2 + 0.3 * (1 - nf);
+    RM.hemi.intensity = dark ? (out ? 0.5 : 0.14) : out ? 0.75 * (1 - nf) + 0.22 : 0.2 + 0.3 * (1 - nf);   // 地下湖（暗的戶外）：暗但看得清楚
     const sunIn = windowSun(s.min, nf, !out && !dark);
     if (out) { RM.sun.position.set(-7, 9, 5); RM.sun.target.position.set(0, 0, 0); RM.sun.target.updateMatrixWorld(); RM.sun.shadow.radius = 8; }   // 白天、下午：陽光從窗戶斜斜照進來，地上一塊亮的、牆擋住的地方是影子
     if (sunIn) RM.hemi.intensity = 0.2 + 0.2 * (1 - nf);   // 明暗分明一點   // 晚上暗一點、有氣氛   // 環境光多一點、直射少一點：明暗對比變小，比較柔
@@ -3400,7 +3400,7 @@
     RM.plights.forEach(L => {
       if (!L.userData.base) { L.intensity = 0; return; }
       if (out) { L.intensity = L.userData.base * (0.3 + nf * 0.7); L.distance = 4.2; L.decay = 1.5; return; }
-      if (dark) { L.intensity = Math.min(0.6, L.userData.base) * 1.3; L.distance = 4; L.decay = 1.3; return; }
+      if (dark) { L.intensity = Math.min(out ? 0.9 : 0.6, L.userData.base) * 1.3; L.distance = out ? 6 : 4; L.decay = 1.3; return; }
       if (L.userData.ceil) { L.intensity = budget * 0.7 / ceilN * mainK; L.distance = 7; L.decay = 1; }
       else { L.intensity = Math.min(0.45, budget * 0.3 / accN) * accK; L.distance = 3.2; L.decay = 1; }
     });
@@ -4060,9 +4060,11 @@
     ["rug", "地毯", { w: 1.4, d: 1, c: 0xC8A882 }], ["plant", "盆栽"], ["flowers", "花"], ["lamp", "立燈"], ["candles", "蠟燭"], ["fireplace", "壁爐"],
     ["clock", "掛鐘"], ["frames", "相框"], ["wallshelf", "壁架"], ["sconce", "壁燈"], ["hangplant", "吊盆"], ["pots", "小盆栽"], ["poster", "海報"], ["board", "白板"], ["map", "地圖"], ["globe", "地球儀"], ["telescope", "望遠鏡"], ["record", "唱盤"],
     ["drums", "鼓組"], ["catbed", "貓窩"], ["boxes", "紙箱"], ["crates", "木箱"], ["skulls", "頭骨"], ["crystal", "水晶"], ["cauldron", "魔藥鍋"],
-    ["vending", "販賣機"], ["claw", "夾娃娃機"], ["arcade", "街機"], ["kettle", "茶水櫃"], ["tackle", "釣具箱"], ["swing", "鞦韆"], ["picnic", "野餐墊"], ["viewer", "投幣望遠鏡"], ["bench", "長椅"], ["tree", "樹"], ["bush", "灌木"], ["streetlamp", "路燈"], ["fountain", "噴泉"]
+    ["vending", "販賣機"], ["claw", "夾娃娃機"], ["arcade", "街機"], ["kettle", "茶水櫃"], ["tackle", "釣具箱"], ["swing", "鞦韆"], ["picnic", "野餐墊"], ["viewer", "投幣望遠鏡"], ["bench", "長椅"], ["tree", "樹"], ["bush", "灌木"], ["streetlamp", "路燈"], ["fountain", "噴泉"],
+    ["planter", "花台"], ["hedge", "樹籬"], ["fence", "欄杆"], ["flowerbed", "花圃"], ["parasol", "陽傘桌"], ["cart", "小吃推車"], ["kiosk", "小亭子"], ["lamp2", "雙頭路燈"], ["lantpost", "燈籠柱"],
+    ["mailbox", "郵筒"], ["phonebooth", "電話亭"], ["bollard", "路樁"], ["signpost", "路標"], ["clockpost", "立鐘"], ["barrel", "木桶"], ["pallet", "棧板"], ["cone", "三角錐"], ["birds", "鴿子"], ["pond", "池塘"]
   ];
-  const FNAME = Object.assign({ menuboard: "菜單板", stairs: "樓梯", pans: "鍋具", catbed: "貓窩", herbs: "香草", lanterns: "燈籠", sign: "招牌", stall: "攤位", machine: "機器",
+  const FNAME = Object.assign({ blanket: "舊物地攤", scrap: "廢鐵堆", neon: "霓虹招牌", crystals: "水晶群", stalag: "石筍", shrooms: "發光蘑菇", boat: "小船", reeds: "蘆葦", lily: "荷葉", shelter: "候車亭", ticket: "售票機", luggage: "行李", arch: "拱門", bridge: "小橋", pavilion: "涼亭", tram: "電車", puddle: "水窪", manhole: "水溝蓋", stage: "舞台", colonnade: "騎樓", menuboard: "菜單板", stairs: "樓梯", pans: "鍋具", catbed: "貓窩", herbs: "香草", lanterns: "燈籠", sign: "招牌", stall: "攤位", machine: "機器",
     servers: "伺服器", cables: "電線", ledstrip: "燈條", ritual: "法陣", dimbox: "異次元箱", labelwall: "標籤牆", junk: "雜物", hammock: "吊床", scrolls: "卷軸", altar: "祭壇",
     bench2: "長凳", display: "展示櫃", mannequin: "假人", podium: "講台", classroom: "課桌椅", caseboard: "線索板", radios: "收音機", parts: "零件", toolwall: "工具牆",
     welder: "焊接台", tank: "水箱", candle: "蠟燭", lights: "燈串", stars: "星星", starwall: "星空牆", perch: "棲木", rods: "釣竿", dock: "碼頭", water: "水", rocks: "石頭",
