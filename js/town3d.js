@@ -1835,6 +1835,18 @@
       for (let i = -nS; i <= nS; i++) for (const zz of [z + AH - 0.2, z - AH + 0.2]) { const a = new T.Mesh(new T.BoxGeometry(0.3, 0.02, 1.2), dash); a.position.set(x + i * 0.5, 0.04, zz); R0.add(a); }
       for (let i = -nS; i <= nS; i++) for (const xx of [x - AH + 0.2, x + AH - 0.2]) { const a = new T.Mesh(new T.BoxGeometry(1.2, 0.02, 0.3), dash); a.position.set(xx, 0.04, z + i * 0.5); R0.add(a); }
     }
+    // v3.39 其他路口的斑馬線（大道那四個路口上面已經畫了）
+    { const isAv = (x, z) => AX.some(v => Math.abs(v - x) < 0.3) && AZ.some(v => Math.abs(v - z) < 0.3);
+      const zg = [];
+      for (const w of xwalks()) {
+        const [, , , , dir, h, cx, cz] = w;
+        // 屬於大道路口的（兩條大道交會）就跳過
+        const nX = GRID.xr.reduce((a, b) => Math.abs(b - cx) < Math.abs(a - cx) ? b : a), nZ = GRID.zr.reduce((a, b) => Math.abs(b - cz) < Math.abs(a - cz) ? b : a);
+        if (isAv(nX, nZ)) continue;
+        const n = Math.floor((h - 0.1) / 0.5);
+        for (let i = -n; i <= n; i++) zg.push(dir === "x" ? [cx + i * 0.5, cz, 0.3, 1.2] : [cx, cz + i * 0.5, 1.2, 0.3]);
+      }
+      if (zg.length) { const geo = boxesGeo(zg.map(([x, z, w, d]) => [w, 0.02, d, x, 0.04, z])); const m = new T.Mesh(geo, dash); m.userData.noVox = true; m.receiveShadow = true; R0.add(m); } }
     // 大道邊停的車、廣場南邊的公車站
     const CAR = [0xD8705A, 0x6A9AC8, 0xF2EEE2, 0x8AB880, 0xE8C060, 0xB88AC8];
     const car = (x, z, ry, c) => { const g = G(x, z, ry); box(g, 0.9, 0.45, 1.8, M(c), 0, 0.15, 0); box(g, 0.8, 0.4, 0.95, M(c), 0, 0.6, -0.1); box(g, 0.82, 0.3, 0.75, M(0xBFD8E8), 0, 0.64, -0.1);
@@ -1844,6 +1856,29 @@
     const bs = G(GRID.plaza.x + 4, GRID.rowZ[1] - 1.2, Math.PI);
     box(bs, 2.2, 0.08, 0.8, M(0x3A6E9A), 0, SH + 2.0, 0); for (const xx of [-1, 1]) box(bs, 0.07, 2.0, 0.07, M(0x2E3238), xx, SH, 0.3);
     box(bs, 2.1, 1.3, 0.05, new T.MeshLambertMaterial({ color: 0xBFD8E8, transparent: true, opacity: 0.5 }), 0, SH + 0.5, -0.35); box(bs, 1.7, 0.07, 0.35, M(0x9A6A40), 0, SH + 0.42, -0.12);
+  }
+  /* v3.39 斑馬線：每個路口、每一條有路的方向都畫一條，位置跟大道的一樣（順著人行道那一條線過馬路）。
+   * 回傳 [x0, x1, z0, z1, 橫跨方向 'x'|'z', 車道半寬] 給畫線、走路格子共用 */
+  let XW = null;
+  function xwalks() {
+    if (XW) return XW;
+    XW = [];
+    const half = (v, axis) => { // 這條路的半寬：大道 AW/2，其他 NW/2（看兩邊格子的間距）
+      for (const c of GRID.cells) { const e = axis === "x" ? c.x : c.z; const d = e - v; if (d > 0 && d < 6) return d; }
+      for (const c of GRID.cells) { const e = (axis === "x" ? c.x + GRID.BW : c.z + GRID.BD); const d = v - e; if (d > 0 && d < 6) return d; }
+      return GRID.NW / 2; };
+    for (const X of GRID.xr) for (const Z of GRID.zr) {
+      if (!GRID.onRoad(X, Z) || GRID.coastDist(X, Z) < 6) continue;
+      const wx = half(X, "x"), wz = half(Z, "z"), hx = wx - GRID.SIDEW, hz = wz - GRID.SIDEW;
+      for (const s of [-1, 1]) {
+        // 橫跨南北向這條路（x = X）：在路口北邊／南邊，跟東西向人行道同一條線
+        const zc = Z + s * (wz - 0.2);
+        if (GRID.onRoad(X, zc) && GRID.walkway(X - hx - 0.6, zc) && GRID.walkway(X + hx + 0.6, zc)) XW.push([X - wx, X + wx, zc - 0.6, zc + 0.6, "x", hx, X, zc]);
+        const xc = X + s * (wx - 0.2);
+        if (GRID.onRoad(xc, Z) && GRID.walkway(xc, Z - hz - 0.6) && GRID.walkway(xc, Z + hz + 0.6)) XW.push([xc - 0.6, xc + 0.6, Z - wz, Z + wz, "z", hz, xc, Z]);
+      }
+    }
+    return XW;
   }
   const smoke = [], riftBits = [], lampSpots = [];
   const VOXY = -0.02;
@@ -3128,9 +3163,16 @@
           walking = true;
         } else if ((n.wait -= dt) <= 0) {
           // 下一站：自己或隔壁街區的人行道（短路程，找路才不會卡）
-          const near = GRID.cells.filter(c => walkCell(c) && Math.abs(c.x - n.home.x) < 40 && Math.abs(c.z - n.home.z) < 50);
-          const c = near[Math.floor(Math.random() * near.length)] || n.home, goal = npcSidewalk(c, Math.floor(Math.random() * 1000));
-          n.path = wPath(n.pos, goal) || []; n.home = c; n.wait = 2 + Math.random() * 5;
+          // v3.39：六成去附近的地點（店門口、平台入口），其他的在附近人行道散步；都照人行道、斑馬線走
+          let goal = null, wait = 2 + Math.random() * 5;
+          if (Math.random() < 0.6) {
+            const ids = Object.keys(lots).filter(id => { const L = lots[id]; return L && Math.abs(L.x - n.pos.x) < 45 && Math.abs(L.z - n.pos.z) < 55 && id !== n.dest; });
+            const id = ids[Math.floor(Math.random() * ids.length)], e = id && (entryOf(id) || (lots[id].plat ? new T.Vector3(lots[id].x, 0, lots[id].z - 0.5) : null));
+            if (e) { goal = new T.Vector3(e.x + (Math.random() - 0.5) * 0.4, 0, e.z + 0.35); n.dest = id; wait = 4 + Math.random() * 8; }
+          }
+          if (!goal) { const near = GRID.cells.filter(c => walkCell(c) && Math.abs(c.x - n.home.x) < 40 && Math.abs(c.z - n.home.z) < 50);
+            const c = near[Math.floor(Math.random() * near.length)] || n.home; goal = npcSidewalk(c, Math.floor(Math.random() * 1000)); n.home = c; n.dest = null; }
+          walkGrid(); n.path = wPath2(n.pos, goal, true, 40000) || []; n.wait = n.path.length ? wait : 0.5 + Math.random();   // 找不到（太遠、被擋）就換一個目標再試
         }
         n.g.position.set(n.pos.x, groundAt(n.pos.x, n.pos.z), n.pos.z);
         n.yaw = turnTo(n.yaw, walking ? n.wantYaw : n.yaw, Math.min(1, dt * 10)); n.ch.root.rotation.y = n.yaw;
@@ -5073,8 +5115,11 @@
       for (let cz = 0; cz < WG.nz; cz++) for (let cx = 0; cx < WG.nx; cx++) {
         const k = cz * WG.nx + cx; if (d[k] || WG.cost[k] === 1) continue;
         const x = WG.x0 + (cx + 0.5) * C, z = WG.z0 + (cz + 0.5) * C;
-        const nearX = X.some(v => Math.abs(x - v) < hw), nearZ = Z.some(v => Math.abs(z - v) < hw);
-        if (!(nearX && nearZ)) ped[k] = 1;
+        ped[k] = 1;   // v3.39 車道全部擋起來，只有斑馬線那幾條可以過
+      }
+      for (const [x0, x1, z0, z1] of xwalks()) {
+        const a0 = Math.max(0, Math.floor((x0 - WG.x0) / C)), a1 = Math.min(WG.nx - 1, Math.floor((x1 - WG.x0) / C)), b0 = Math.max(0, Math.floor((z0 - WG.z0) / C)), b1 = Math.min(WG.nz - 1, Math.floor((z1 - WG.z0) / C));
+        for (let cz = b0; cz <= b1; cz++) for (let cx = a0; cx <= a1; cx++) { const k = cz * WG.nx + cx; if (!d[k]) ped[k] = 0; }
       } }
     // 公園、廣場、菜園可以走進去（只擋外圈 0.3）
     // 有巷口的街區：巷子和中庭可以走進去（格子中心落在範圍內才打開）
@@ -5138,7 +5183,7 @@
   }
   // 居民找路：車道當成牆（只有路口可以過馬路），所以會走人行道；找不到才退回可以走車道的版本
   function wPath(from, to) { walkGrid(); return wPath2(from, to, true) || wPath2(from, to, false); }
-  function wPath2(from, to, ped) {
+  function wPath2(from, to, ped, maxIt) {
     const B = ped && WG.ped ? (cx, cz) => cx < 0 || cz < 0 || cx >= WG.nx || cz >= WG.nz || WG.ped[cz * WG.nx + cx] === 1 : wBlocked;
     const near = (cx, cz) => { for (let r = 0; r < 30; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; if (!B(cx + dx, cz + dz)) return [cx + dx, cz + dz]; } return [cx, cz]; };
     const [sx, sz] = near(...wCell(from.x, from.z)), [gx, gz] = near(...wCell(to.x, to.z)), nx = WG.nx;
@@ -5150,7 +5195,7 @@
     const pop = () => { const k = hk[0], lk = hk.pop(), lv = hv.pop(); if (hk.length) { hk[0] = lk; hv[0] = lv; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hk.length && hv[l] < hv[m]) m = l; if (r < hk.length && hv[r] < hv[m]) m = r; if (m === i) break; [hk[m], hk[i]] = [hk[i], hk[m]]; [hv[m], hv[i]] = [hv[i], hv[m]]; i = m; } } return k; };
     cost[S] = 0; push(S, 0);
     let found = false, guard = 0;
-    while (hk.length && guard++ < 900000) {
+    while (hk.length && guard++ < (maxIt || 900000)) {
       const k = pop(); if (closed[k]) continue; closed[k] = 1; if (k === Gk) { found = true; break; }
       const x = k % nx, z = (k - x) / nx;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -5589,7 +5634,7 @@
     capture(cb) { PH.shot = cb; }
   };
 
-  N.town3d_debug = () => ({ scene, wPath, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
+  N.town3d_debug = () => ({ scene, wPath, wPath2, NPC, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
   N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
@@ -5597,7 +5642,7 @@
     _asph: (x, z) => ASPH ? ASPH(x, z) : null,
     _onroad: (x, z) => GRID.onRoad(x, z),
     _cd: (x, z) => GRID.coastDist(x, z),
-    _npcs: () => NPC.list.map(n => ({ role: n.role, x: +n.pos.x.toFixed(1), z: +n.pos.z.toFixed(1), vis: n.g.visible, gy: +n.g.position.y.toFixed(2), wp: n.ch.root.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), rv: n.ch.root.visible, par: !!n.g.parent })),
+    _npcs: () => NPC.list.map(n => ({ role: n.role, x: +n.pos.x.toFixed(1), z: +n.pos.z.toFixed(1), pl: n.path ? n.path.length : -1, wait: n.wait != null ? +n.wait.toFixed(1) : null, dest: n.dest || null, vis: n.g.visible, gy: +n.g.position.y.toFixed(2), wp: n.ch.root.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), rv: n.ch.root.visible, par: !!n.g.parent })),
     _far: () => GRID.cells.filter(c => c.kind === "far").map(c => [c.x + 7, c.z + 10]),
     _rail: () => COAST.train ? [COAST.train.xs, COAST.train.z] : null,
     _open: () => GRID.cells.filter(c => c.sub).map(c => [c.sub, c.x + 7, c.z + 10]),
