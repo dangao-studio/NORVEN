@@ -3084,13 +3084,18 @@
       }
     }
     // 走路的
-    const cells = GRID.cells.filter(c => c.kind === "near" || c.kind === "loc" || c.kind === "plaza");
-    const nW = HQ() ? 6 : 3;
+    // v3.38：路人多一點，平均分到各個街區（含公園、廣場那幾格），各自的出門時間、步調不一樣；少數人晚上才出來散步
+    // 越靠近市中心（鐘塔）的街區分到越多人
+    const cells = GRID.cells.filter(walkCell).sort((a, b) => Math.hypot(a.x + 7 - GRID.cx, a.z + 10 - GRID.cz) - Math.hypot(b.x + 7 - GRID.cx, b.z + 10 - GRID.cz));
+    const nW = HQ() && !MQ() ? 44 : HQ() ? 22 : 10;
     for (let i = 0; i < nW && cells.length; i++) {
-      const c = cells[Math.floor(hs2(i, 77) * cells.length)], p = npcSidewalk(c, i);
-      const n = npcMake("walk", seed++, p.x, p.z, 0); if (n) Object.assign(n, { walker: true, h0: 7, h1: 21, home: c });
+      const c = cells[Math.min(cells.length - 1, Math.floor(Math.pow((i + hs2(i, 77)) / nW, 1.7) * cells.length))], p = npcSidewalk(c, i);
+      const r = hs2(i, 31), night = r > 0.85;
+      const n = npcMake("walk", seed++, p.x, p.z, 0);
+      if (n) Object.assign(n, { walker: true, h0: night ? 18 : 6 + Math.floor(r * 4), h1: night ? 25 : 18 + Math.floor(hs2(i, 5) * 5), home: c, spd: 0.8 + hs2(i, 9) * 0.45, wait: hs2(i, 13) * 6 });
     }
   }
+  const walkCell = c => c.kind === "near" || c.kind === "loc" || c.kind === "plaza" || (c.kind === "open" && c.sub !== "harbor");
   // 人行道上隨便一點（街區外圍、人行道中間）
   function npcSidewalk(c, k) {
     const s = GRID.SIDEW / 2, side = Math.floor(hs2(k, c.x) * 4), t = hs2(c.z, k + 1);
@@ -3117,20 +3122,20 @@
       if (n.walker && dt > 0) {
         if (n.path.length) {
           const tgt = n.path[0], d = tgt.clone().sub(n.pos); d.y = 0;
-          const len = d.length(), sp = WALK * 0.75;
+          const len = d.length(), sp = WALK * 0.75 * (n.spd || 1);
           if (len > 0.001) n.wantYaw = Math.atan2(d.x, d.z);
           if (len < sp * dt) { n.pos.copy(tgt); n.path.shift(); } else n.pos.add(d.multiplyScalar(sp * dt / len));
           walking = true;
         } else if ((n.wait -= dt) <= 0) {
           // 下一站：自己或隔壁街區的人行道（短路程，找路才不會卡）
-          const near = GRID.cells.filter(c => (c.kind === "near" || c.kind === "loc" || c.kind === "plaza") && Math.abs(c.x - n.home.x) < 40 && Math.abs(c.z - n.home.z) < 50);
+          const near = GRID.cells.filter(c => walkCell(c) && Math.abs(c.x - n.home.x) < 40 && Math.abs(c.z - n.home.z) < 50);
           const c = near[Math.floor(Math.random() * near.length)] || n.home, goal = npcSidewalk(c, Math.floor(Math.random() * 1000));
           n.path = wPath(n.pos, goal) || []; n.home = c; n.wait = 2 + Math.random() * 5;
         }
         n.g.position.set(n.pos.x, groundAt(n.pos.x, n.pos.z), n.pos.z);
         n.yaw = turnTo(n.yaw, walking ? n.wantYaw : n.yaw, Math.min(1, dt * 10)); n.ch.root.rotation.y = n.yaw;
       }
-      n.ch.update(dt, tt, { walking, speed: WALK * 0.75, act: walking ? null : NPC_ACT[n.role] || null });
+      n.ch.update(dt, tt, { walking, speed: WALK * 0.75 * (n.spd || 1), act: walking ? null : NPC_ACT[n.role] || null });
       if (dt > 0 && cam.dist < 40 && (n.sayT -= dt) <= 0) { n.sayT = 25 + Math.random() * 50; if (camera.position.distanceTo(n.g.position) < 45) npcSay(n); }
     }
   }
