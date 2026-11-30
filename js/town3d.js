@@ -590,7 +590,7 @@
     }
     root.add(g);
     // 名牌
-    const lab = textSprite(`${l.icon} ${l.name}`, { size: 30, bg: "rgba(255,253,248,.9)", fg: "#2b2a28", pad: 14, h: 0.62 });
+    const lab = textSprite(`${l.icon} ${l.name}`, { size: 30, bg: "rgba(28,34,51,.92)", fg: "#EDE4CF", pad: 14, h: 0.62 });
     lab.position.set(p.x, h + 1.1, p.z); lab.userData.loc = l.id; lab.renderOrder = 5;
     root.add(lab); labelSprites.push(lab);
     const shell = [];
@@ -1039,19 +1039,35 @@
   }
 
   /* ═════════ 文字與泡泡貼圖 ═════════ */
-  const FONT = '-apple-system, "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  // 名牌、泡泡、門牌用介面同一套點陣字（v3.33）；點陣字只在 10 的倍數清楚，字級一律對齊
+  const FONT = '"BB", -apple-system, "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  const pxSize = fs => Math.max(20, Math.round(fs / 10) * 10);
+  // 方塊角：四角各缺兩階（s 是一階的大小）
+  function pxPath(ctx, x, y, w, h, s) {
+    ctx.beginPath();
+    ctx.moveTo(x + 2 * s, y); ctx.lineTo(x + w - 2 * s, y); ctx.lineTo(x + w - 2 * s, y + s); ctx.lineTo(x + w - s, y + s); ctx.lineTo(x + w - s, y + 2 * s); ctx.lineTo(x + w, y + 2 * s);
+    ctx.lineTo(x + w, y + h - 2 * s); ctx.lineTo(x + w - s, y + h - 2 * s); ctx.lineTo(x + w - s, y + h - s); ctx.lineTo(x + w - 2 * s, y + h - s); ctx.lineTo(x + w - 2 * s, y + h);
+    ctx.lineTo(x + 2 * s, y + h); ctx.lineTo(x + 2 * s, y + h - s); ctx.lineTo(x + s, y + h - s); ctx.lineTo(x + s, y + h - 2 * s); ctx.lineTo(x, y + h - 2 * s);
+    ctx.lineTo(x, y + 2 * s); ctx.lineTo(x + s, y + 2 * s); ctx.lineTo(x + s, y + s); ctx.lineTo(x + 2 * s, y + s); ctx.lineTo(x + 2 * s, y);
+    ctx.closePath();
+  }
+  // 放大時保持方塊邊（最近點），縮小時線性（才不會閃）
+  function pxTex(c) { const tex = new T.CanvasTexture(c); tex.magFilter = T.NearestFilter; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; return tex; }
   function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function textSprite(text, o) {
     const c = document.createElement("canvas"), ctx = c.getContext("2d");
-    const fs = o.size || 30, pad = o.pad || 12;
-    ctx.font = `700 ${fs}px ${FONT}`;
-    const w = Math.ceil(ctx.measureText(text).width) + pad * 2, h = fs + pad * 1.3;
+    const fs = pxSize(o.size || 30), pad = Math.round((o.pad || 12) / 2) * 2, st = fs / 10;
+    ctx.font = `${fs}px ${FONT}`;
+    const w = Math.ceil(ctx.measureText(text).width) + pad * 2, h = Math.round(fs + pad * 1.2);
     c.width = w; c.height = h;
-    ctx.font = `700 ${fs}px ${FONT}`;
-    ctx.fillStyle = o.bg; roundRect(ctx, 1, 1, w - 2, h - 2, h / 2 - 1); ctx.fill();
-    if (o.border) { ctx.strokeStyle = o.border; ctx.lineWidth = 3; ctx.stroke(); }
-    ctx.fillStyle = o.fg; ctx.textBaseline = "middle"; ctx.fillText(text, pad, h / 2 + 1);
-    const tex = new T.CanvasTexture(c); tex.minFilter = T.LinearFilter;
+    ctx.font = `${fs}px ${FONT}`;
+    ctx.fillStyle = o.bg; pxPath(ctx, 0, 0, w, h, st); ctx.fill();
+    // 上亮下暗一條，像介面上的方塊面板
+    ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(2 * st, st, w - 4 * st, st);
+    ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(2 * st, h - 2 * st, w - 4 * st, st);
+    if (o.border) { ctx.strokeStyle = o.border; ctx.lineWidth = st; pxPath(ctx, st / 2, st / 2, w - st, h - st, st); ctx.stroke(); }
+    ctx.fillStyle = o.fg; ctx.textBaseline = "top"; ctx.fillText(text, pad, Math.round((h - fs) / 2) + 1);
+    const tex = pxTex(c);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
     sp.layers.set(1);   // 名牌、泡泡畫在後製之後（不會被光暈、景深弄糊）
     const H = o.h || 0.9; sp.scale.set(H * w / h, H, 1);
@@ -1068,21 +1084,27 @@
   }
   function bubbleSprite(text, color, kind) {
     const c = document.createElement("canvas"), ctx = c.getContext("2d");
-    const fs = 30, pad = 18, maxW = 330;
-    ctx.font = `600 ${fs}px ${FONT}`;
-    const lines = wrapText(ctx, text, maxW);
+    // 方塊對話框：米白底、角色色的粗框、四角兩階鋸齒、階梯狀的小尾巴
+    const fs = 30, st = 4, pad = 20, maxW = 330;
+    ctx.font = `${fs}px ${FONT}`;
+    let lines = wrapText(ctx, text, maxW);
+    // 平均分行：不要最後一行只剩一兩個字
+    if (lines.length > 1 && lines.length <= 3) { const even = Math.ceil(ctx.measureText(text).width / lines.length) + fs; const re = wrapText(ctx, text, Math.min(maxW, even)); if (re.length === lines.length) lines = re; }
     const tw = Math.max(...lines.map(s => ctx.measureText(s).width));
-    const w = Math.ceil(tw + pad * 2), lh = fs * 1.32, bh = Math.ceil(lines.length * lh + pad * 1.4), tail = 18;
-    c.width = w + 4; c.height = bh + tail + 4;
-    ctx.font = `600 ${fs}px ${FONT}`;
-    ctx.fillStyle = kind === "love" ? "#FFF0F4" : kind === "think" ? "#F2F0FA" : "#FFFDF8";
-    roundRect(ctx, 2, 2, w, bh, 22); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(w / 2 - 14, bh); ctx.lineTo(w / 2, bh + tail); ctx.lineTo(w / 2 + 14, bh); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 4;
-    roundRect(ctx, 2, 2, w, bh, 22); ctx.stroke();
-    ctx.fillStyle = "#2b2a28"; ctx.textBaseline = "top";
-    lines.forEach((s, i) => ctx.fillText(s, pad + 2, pad * 0.75 + 2 + i * lh));
-    const tex = new T.CanvasTexture(c); tex.minFilter = T.LinearFilter;
+    const w = Math.ceil((tw + pad * 2) / st) * st, lh = 40, bh = lines.length * lh + 28, tail = 4 * st;
+    c.width = w; c.height = bh + tail;
+    ctx.font = `${fs}px ${FONT}`;
+    const fill = kind === "love" ? "#FBE3EA" : kind === "think" ? "#E9E6F5" : "#F6EFDF";
+    // 外框色先鋪一層，再往內縮一格鋪底色，就是一圈方塊邊
+    const cx0 = Math.round(w / 2 / st) * st;
+    ctx.fillStyle = color; pxPath(ctx, 0, 0, w, bh, st); ctx.fill();
+    for (let k = 0; k < 4; k++) ctx.fillRect(cx0 - (4 - k) * st, bh + k * st - 1, (4 - k) * 2 * st, st + 1);
+    ctx.fillStyle = fill; pxPath(ctx, st, st, w - 2 * st, bh - 2 * st, st); ctx.fill();
+    for (let k = 0; k < 3; k++) ctx.fillRect(cx0 - (3 - k) * st, bh - st + k * st - 1, (3 - k) * 2 * st, st + 1);
+    ctx.fillStyle = "rgba(0,0,0,.08)"; ctx.fillRect(3 * st, bh - 2 * st, w - 6 * st, st);
+    ctx.fillStyle = "#1C2233"; ctx.textBaseline = "top";
+    lines.forEach((s, i) => ctx.fillText(s, pad, 15 + i * lh));
+    const tex = pxTex(c);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
     sp.layers.set(1);   // 名牌、泡泡畫在後製之後（不會被光暈、景深弄糊）
     const H = 0.0125 * c.height; sp.scale.set(H * c.width / c.height, H, 1);
@@ -1092,7 +1114,7 @@
   }
   function emojiSprite(e, size) {
     const c = document.createElement("canvas"); c.width = c.height = 96;
-    const ctx = c.getContext("2d"); ctx.font = `72px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const ctx = c.getContext("2d"); ctx.font = `72px -apple-system, "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(e, 48, 54);
     const tex = new T.CanvasTexture(c);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
@@ -1136,7 +1158,7 @@
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.16; ring.visible = false; g.add(ring);
     const zz = emojiSprite("💤", 0.7); zz.position.set(0.6, 2.1, 0); zz.visible = false; g.add(zz);
     const wq = emojiSprite("💭", 0.85); wq.position.set(-0.55, 2.2, 0); wq.visible = false; g.add(wq);   // 有心事想找玩家說
-    const name = textSprite(c.id, { size: 26, bg: "rgba(24,27,38,.78)", fg: "#fff", pad: 10, h: 0.5 });
+    const name = textSprite(c.id, { size: 30, bg: "rgba(28,34,51,.88)", fg: "#EDE4CF", pad: 10, h: 0.5 });
     name.position.y = 0.0; name.center.set(0.5, 1.2); name.visible = false; g.add(name);
     g.scale.set(1.45, 1.45, 1.45); g.userData.isWalker = true;
     root.add(g);
@@ -1383,7 +1405,7 @@
         const island = new T.Mesh(new T.CylinderGeometry(15, 16, 1, 7), mat(0x9DB685)); island.position.set(b[0] + 7, -0.48, b[1] + 10.5); island.receiveShadow = true; root.add(island);
       }
       const slab = new T.Mesh(new T.BoxGeometry(14.6, 0.06, 21.6), mat(pal.ground)); slab.position.set(b[0] + 7, 0.03, b[1] + 10.5); slab.receiveShadow = true; root.add(slab);
-      const ds = textSprite(ext ? pg.replace("列車可達：", "🚆 ") : `${r.name}・${pg}`, { size: 40, bg: "rgba(24,27,38,.72)", fg: "#fff", pad: 18, h: 2.2 });
+      const ds = textSprite(ext ? pg.replace("列車可達：", "🚆 ") : `${r.name}・${pg}`, { size: 40, bg: "rgba(28,34,51,.85)", fg: "#EDE4CF", pad: 18, h: 2.2 });
       ds.position.set(b[0] + 7, 12, b[1] + 10.5); ds.renderOrder = 4; root.add(ds); districtSprites.push(ds);
     });
     // 鐵道
@@ -2563,14 +2585,14 @@
   function buildEntrances() {
     for (const l of N.locations) {
       const d = doorOf(l.id), L = lots[l.id]; if (!d || !L || L.plat || /夜市/.test(l.id)) continue;
-      const name = l.name || l.id, fs = 44, cv = document.createElement("canvas"), cx = cv.getContext("2d");
-      cx.font = `700 ${fs}px ${FONT}`; const tw = Math.ceil(cx.measureText(name).width);
+      const name = l.name || l.id, fs = 40, cv = document.createElement("canvas"), cx = cv.getContext("2d");
+      cx.font = `${fs}px ${FONT}`; const tw = Math.ceil(cx.measureText(name).width);
       cv.width = tw + 64; cv.height = fs + 30;
       const wood = L.type === "school" ? "#2E3E5A" : /舊|古|老/.test(name) ? "#3A2416" : "#4A2E1E";
       cx.fillStyle = wood; cx.fillRect(0, 0, cv.width, cv.height);
       cx.strokeStyle = "#D8B060"; cx.lineWidth = 5; cx.strokeRect(5, 5, cv.width - 10, cv.height - 10);
-      cx.font = `700 ${fs}px ${FONT}`; cx.fillStyle = "#F4DFA8"; cx.textBaseline = "middle"; cx.fillText(name, 32, cv.height / 2 + 2);
-      const tex = new T.CanvasTexture(cv); tex.minFilter = T.LinearFilter; if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+      cx.font = `${fs}px ${FONT}`; cx.fillStyle = "#F4DFA8"; cx.textBaseline = "top"; cx.fillText(name, 32, Math.round((cv.height - fs) / 2) + 1);
+      const tex = pxTex(cv); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
       const h = 0.27, w = Math.min(2.6, h * cv.width / cv.height);
       const pm = new T.MeshBasicMaterial({ map: tex, color: 0xB8B0A0 });
       const g = new T.Group(); g.position.set(d.x, 0, d.z); root.add(g);
@@ -3460,7 +3482,7 @@
     const body = add(g, new T.CylinderGeometry(0.1, 0.16, 0.36, 12), mat(new T.Color(c.color).getHex()), 0, 0.21, 0);
     const sh = new T.Mesh(new T.CircleGeometry(0.24, 14), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.2, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.01; g.add(sh);
     const head = new T.Sprite(new T.SpriteMaterial({ map: avatarTexture(c), transparent: true })); head.scale.set(0.54, 0.54, 1); head.position.y = 0.62; head.userData.char = c.id; g.add(head);
-    const name = textSprite(c.id, { size: 24, bg: "rgba(24,27,38,.75)", fg: "#fff", pad: 9, h: 0.22 }); name.center.set(0.5, 0); name.position.y = 0.92; g.add(name);
+    const name = textSprite(c.id, { size: 20, bg: "rgba(28,34,51,.88)", fg: "#EDE4CF", pad: 8, h: 0.22 }); name.center.set(0.5, 0); name.position.y = 0.92; g.add(name);
     const zz = emojiSprite("💤", 0.26); zz.position.set(0.24, 0.8, 0); zz.visible = false; g.add(zz);
     const st = emojiSprite("💬", 0.26); st.position.set(-0.26, 0.8, 0); st.visible = false; g.add(st);
     const ring = new T.Mesh(new T.TorusGeometry(0.28, 0.035, 6, 24), new T.MeshBasicMaterial({ color: 0xD8A75A })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; ring.visible = false; g.add(ring);
@@ -4247,7 +4269,9 @@
   }
   function mount(el, h) {
     hooks = h || {};
-    return loadThree().then(three => {
+    // 等點陣字載好再蓋（不然名牌會先用系統字畫），最多等 3 秒
+    const fontReady = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('30px "BB"'), new Promise(r => setTimeout(r, 3000))]).catch(() => 0) : Promise.resolve();
+    return Promise.all([loadThree(), fontReady]).then(([three]) => {
       T = three;
       if (!buildP) {
         try { localStorage.setItem(BOOT, JSON.stringify({ q: quality(), t: Date.now() })); } catch (e) { }
@@ -4330,7 +4354,7 @@
       if (L.open && !(L.type === "lake" && GRID.lakeCell)) continue;   // 地下湖在地底：跟室內一樣用人數牌子
       if (L.badgeN !== n) {
         if (L.badge) { root.remove(L.badge); L.badge.material.map.dispose(); L.badge.material.dispose(); L.badge = null; }
-        if (n) { L.badge = textSprite("👤 " + n, { size: 28, bg: "rgba(168,118,51,.95)", fg: "#fff", pad: 12, h: 0.6 }); L.badge.position.set(L.x + 2.1, L.h + 0.4, L.z); L.badge.userData.loc = id; L.badge.renderOrder = 6; root.add(L.badge); }
+        if (n) { L.badge = textSprite("👤 " + n, { size: 30, bg: "rgba(242,181,68,.96)", fg: "#1C2233", pad: 12, h: 0.6 }); L.badge.position.set(L.x + 2.1, L.h + 0.4, L.z); L.badge.userData.loc = id; L.badge.renderOrder = 6; root.add(L.badge); }
         L.badgeN = n;
       }
     }
