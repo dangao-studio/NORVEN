@@ -497,7 +497,8 @@
       // v3.34：一塊一塊的方磚（8 格一塊）深淺不一，偶爾一塊顏色舊一點
       const tile = hash(Math.floor((x + 200) / 8), info.seed | 0, Math.floor((z + 200) / 8));
       const sc = tile < 0.12 ? mixC(C.side, 0x000000, 0.07) : tile > 0.9 ? mixC(C.side, 0xFFFFFF, 0.12) : C.side;
-      set(x, 0, z, edge ? C.curb : C.side); set(x, 1, z, edge ? C.curb : seam ? C.seam : sc);
+      const spot = !edge && !seam && hash(x, z, (info.seed | 0) + 5) < 0.006;   // 口香糖漬、小水漬
+      set(x, 0, z, edge ? C.curb : C.side); set(x, 1, z, edge ? C.curb : seam ? C.seam : spot ? mixC(sc, 0x000000, 0.18) : sc);
     }
     const crystals = [];
     const onWalk = (x, z, i) => {
@@ -519,7 +520,7 @@
     for (let z = 12; z < D - 4; z += 22) { if (!lane(z) && !(info.alley === "w" && alleyZ(z))) onWalk(-S + 4, z, i++); if (!lane(z + 11) && !(info.alley === "e" && alleyZ(z + 11))) onWalk(W + S - 5, z + 11, i++); }
     /* 街道家具：路燈和行道樹之間，靠路緣那側隨機放長椅、腳踏車架、郵筒、垃圾桶、花箱、書報箱、魔導資訊柱 */
     const furn = (x, z, ax, k) => {
-      const r = hash(x, k, info.seed | 0), kind = Math.floor(hash(k, x + z, 77) * 12);
+      const r = hash(x, k, info.seed | 0), kind = Math.floor(hash(k, x + z, 77) * 16);
       if (r > 0.6) return;
       const X = (a, b) => ax ? x + a : x + b, Z = (a, b) => ax ? z + b : z + a;   // a：沿著街、b：往路緣
       if (kind === 0) bench(ax ? x - 4 : x, ax ? z : z - 4, ax);
@@ -536,6 +537,13 @@
       else if (kind === 9) { box(X(0, 0), 2, Z(0, 0), X(0, 0) + 1, 9, Z(0, 0) + 1, C.iron); box(X(0, 1), 2, Z(0, 1), X(0, 1) + 1, 5, Z(0, 1) + 1, 0x1E1E22); box(X(2, 1), 2, Z(2, 1), X(2, 1) + 1, 5, Z(2, 1) + 1, 0x1E1E22); set(X(1, 1), 5, Z(1, 1), [0x3A6E9A, 0xC8402A, 0x5A9A6A][Math.floor(hash(x, z, 5) * 3)]); set(X(1, 1), 4, Z(1, 1), 0x2A2A2E); }   // 靠在路燈旁的一台腳踏車
       else if (kind === 10) { box(x, 2, z, x + 3, 4, z + 3, 0x9A9488); blob(x + 1.5, 6, z + 1.5, 2, 2.2, 2, (a, b, c) => pick(C.leaf, a >> 1, b >> 1, c >> 1)); }   // 方形花缽＋小灌木
       else if (kind === 11) { box(x, 2, z, x + 2, 8, z + 2, 0x4A6A8A); box(x, 8, z, x + 2, 9, z + 2, 0x3A5A7A); set(x, 6, z, 0xF4D35E); set(x + 1, 6, z, 0xF4D35E); }   // 小郵局寄物箱
+      else if (kind === 12) {   // 店門口的 A 字立牌（黑板）
+        box(x, 2, z, x + 1, 8, z + 1, 0x6A4A30); box(X(3, 0), 2, Z(3, 0), X(3, 0) + 1, 8, Z(3, 0) + 1, 0x6A4A30);
+        for (let q = 0; q < 4; q++) for (let y = 3; y < 8; y++) set(X(q, 0), y, Z(q, 0), y === 7 || y === 3 ? 0x6A4A30 : (y === 5 && q > 0 && q < 3) ? 0xF4F0E4 : 0x2E3A32);
+      }
+      else if (kind === 13) { for (const q of [0, 3]) { box(X(q, 0), 2, Z(q, 0), X(q, 0) + 2, 4, Z(q, 0) + 2, 0xB8683E); blob(X(q, 0) + 1, 5.5, Z(q, 0) + 1, 1.4, 1.6, 1.4, (a, b, c) => pick([0x5E9A4E, 0x6EAA58, 0x4E8A44], a, b, c)); } }   // 一對盆栽
+      else if (kind === 14) { box(x, 2, z, x + 3, 5, z + 3, 0x9A7450); box(x, 5, z, x + 3, 6, z + 3, 0x7A5A3A); box(x + 1, 6, z, x + 3, 8, z + 2, 0xA88458); }   // 疊起來的木箱
+      else if (kind === 15) { for (let q = 0; q < 2; q++) set(X(q, 0), 2, Z(q, 0), 0x6A6E76); set(X(0, 0), 3, Z(0, 0), 0x3A9A5A); set(X(1, 0), 3, Z(1, 0), 0x3A6ABA); }   // 回收桶兩個
       else { for (let q = 0; q < 3; q++) box(X(q * 3, 0), 2, Z(q * 3, 0), X(q * 3, 0) + 1, 5, Z(q * 3, 0) + 1, 0x8A8E96); }
     };
     for (let x = 20; x < W - 6; x += 20) { furn(x, -S + 1, true, 1); furn(x + 10, D + S - 4, true, 2); }
