@@ -193,11 +193,14 @@
   /* 牆面（v3.34.5 紋理加強，照鐘塔廣場地磚的強度）：
    * 歐式灰泥：2×2 一小塊深淺跳動、大塊的水漬、靠地面那段髒一點、偶爾一塊灰泥掉了露出紅磚；
    * 中式磚：錯縫磚每塊三種色調、偶爾一塊深紅或發黑的磚；日式：直的木板一片一片不同色、木節，上半截灰泥也有深淺；
-   * 賽博：水泥板一塊一個色、接縫下面有雨水流下來的痕跡、鏽。遠處（LITE）照舊不做。 */
+   * 賽博：水泥板一塊一個色、接縫下面有雨水流下來的痕跡、鏽。
+   * 省略版（LITE：手機、遠處街區）也有紋理，但只做大塊的（同色的面才合併得起來，三角形不會暴增）。 */
   const WALL = {
     E: (p) => (x, y, z) => {
-      if (LITE) return p.wall;
-      const u = x + z, blot = H(u >> 3, y >> 3, 17), fine = H(u >> 1, y >> 1, 23);
+      const u = x + z;
+      // 省略版（手機、遠處）：只做大塊的（8 格一塊，網格合併得起來）：水漬、新灰泥、靠地面髒一點
+      if (LITE) { const bl = H(u >> 2, y >> 2, 17); let c = bl < 0.3 ? mix(p.wall, 0x6A6458, 0.14) : bl > 0.8 ? mix(p.wall, 0xFFFFFF, 0.1) : p.wall; return y < 8 ? mix(c, 0x5A5448, 0.12) : c; }
+      const blot = H(u >> 3, y >> 3, 17), fine = H(u >> 1, y >> 1, 23);
       // 露出來的紅磚（灰泥掉了一塊）
       if (blot < 0.035 && y > 6) { const row = y >> 1, off = row % 2 ? 2 : 0; return (y % 2 === 0 || (u + off) % 4 === 0) ? mix(p.wall, 0x8A8070, 0.4) : mix(0xA05A40, 0x000000, H(u >> 2, row, 5) < 0.4 ? 0.12 : 0); }
       let c = p.wall;
@@ -209,7 +212,7 @@
     },
     C: (p, b) => (x, y, z) => {
       if ((x === b.x0 || x === b.x1 - 1) && (z >= b.z1 - 3 || z <= b.z0 + 2)) return 0x7A2A20;   // 轉角的紅柱子
-      if (LITE) return y % 6 === 0 ? 0x9A9890 : (p.wall || 0x6E747C);
+      if (LITE) { if (y % 4 === 0) return 0x9A9890; const t = H((x + z + ((y >> 2) % 2) * 4) >> 3, y >> 2, 3), bw = p.wall || 0x6E747C; return t < 0.33 ? mix(bw, 0x000000, 0.12) : t > 0.7 ? mix(bw, 0xFFFFFF, 0.1) : bw; }   // 省略版：大塊磚（8×3），每塊一個色
       const u = x + z, row = y >> 1, off = row % 2 ? 2 : 0;
       if (y % 2 === 0 || (u + off) % 5 === 0) return 0x9A9890;
       const t = H((u + off) / 5 | 0, row, z & 1), base = p.wall || 0x6E747C;
@@ -221,7 +224,7 @@
       const k = (y - ya) / (yb - ya);
       if (k > 0.68) { if (y === yb - 1) return 0x3A2418; return LITE ? 0xEEE6D6 : (H((x + z) >> 1, y >> 1, 31) < 0.25 ? 0xE2D8C6 : 0xEEE6D6); }
       const wd = p.wood || 0x4E3424;
-      if (LITE) return (((x + z) >> 2) % 2) ? wd : mix(wd, 0x000000, 0.2);
+      if (LITE) { const t = H((x + z) >> 2, 0, 37); return ((x + z) % 4 === 0) ? mix(wd, 0x000000, 0.3) : t < 0.33 ? mix(wd, 0xFFFFFF, 0.08) : t > 0.66 ? mix(wd, 0x000000, 0.1) : wd; }
       const pl = (x + z) >> 1, t = H(pl, 0, 37);           // 一片木板（2 格寬）一個色
       if ((x + z) % 2 === 0) return mix(wd, 0x000000, 0.3); // 板縫
       if (H(pl, y >> 2, 41) < 0.04) return mix(wd, 0x000000, 0.4);   // 木節
@@ -230,7 +233,7 @@
     Y: (p) => (x, y, z) => {
       if (x % 9 === 0 || y % 10 === 0) return 0x3E424A;
       const base = p.wall || 0x5E626C;
-      if (LITE) return base;
+      if (LITE) { const q = H(x / 9 | 0, y / 10 | 0, z & 3); return q < 0.33 ? mix(base, 0x000000, 0.08) : q > 0.7 ? mix(base, 0xFFFFFF, 0.07) : base; }
       const pt = H(x / 9 | 0, y / 10 | 0, z & 3), rust = H(x >> 1, 0, z) < 0.1 && H(x, y >> 3, 1) < 0.5;
       let c = pt < 0.33 ? mix(base, 0x000000, 0.08) : pt > 0.7 ? mix(base, 0xFFFFFF, 0.07) : base;
       if (y % 10 > 6 && H(x, y / 10 | 0, 7) < 0.3) c = mix(c, 0x2A2C30, 0.18);   // 接縫下面的雨痕
@@ -574,11 +577,20 @@
     }
   }
   function roof(G, b, fl, st, p, under) {
+    const gW = st === "E" ? WALL.E(p) : st === "C" ? WALL.C(Object.assign({}, p, { wall: p.wall && st === "C" ? p.wall : 0x6E747C }), { x0: -1e9, x1: 1e9, z0: 0, z1: 0 }) : null;
+    const gableWall = (x, y, z) => gW ? gW(x, y, z) : (LITE ? 0xEEE6D6 : H((x + z) >> 1, y >> 1, 31) < 0.25 ? 0xE2D8C6 : 0xEEE6D6);
     let { x0, x1, z0, z1 } = b;
     if (under && under !== st && fl > 1) { x0++; x1--; z0++; z1--; }
     const Ht = fl * FH, d = z1 - z0;
     if (st === "Y") {
-      fill(G, x0, Ht, z0, x1, Ht + 3, z1, (x, y, z) => (x === x0 || x === x1 - 1 || z === z0 || z === z1 - 1) ? 0x4A4E56 : (y === Ht ? 0x3A3E46 : null));
+      // 平頂（v3.34.7）：防水層一塊一塊（6×6）深淺不一、接縫、幾塊水漬，女兒牆頂一條淺色壓條
+      fill(G, x0, Ht, z0, x1, Ht + 3, z1, (x, y, z) => {
+        if (x === x0 || x === x1 - 1 || z === z0 || z === z1 - 1) return y === Ht + 2 ? 0x6A6E76 : 0x4A4E56;
+        if (y !== Ht) return null;
+        if ((x - x0) % 6 === 0 || (z - z0) % 6 === 0) return 0x2E3238;
+        const t = H((x - x0) / 6 | 0, (z - z0) / 6 | 0, x0 + z0);
+        return t < 0.15 ? 0x2A4038 : t < 0.45 ? 0x363A42 : t < 0.8 ? 0x3E424A : 0x464A52;
+      });
       if (x1 - x0 > 16) fill(G, x0 + 4, Ht, z0 + 6, x0 + 12, Ht + 10, z0 + 14, (x, y) => y > Ht + 2 ? ((y % 3) ? 0x8A9098 : 0x6A7078) : 0x3A3E46);
       for (let y = Ht; y < Ht + 16; y++) G.set(x1 - 5, y, z0 + 10, 0x9A9EA6, 0);
       G.set(x1 - 5, Ht + 16, z0 + 10, 0xFF3A3A, F_GLOW);
@@ -593,17 +605,18 @@
       top = y;
       for (let x = x0 - ov; x < x1 + ov; x++) {
         const lift = st === "C" && (x < x0 - ov + 3 || x > x1 + ov - 4) && k < 3 ? 1 : 0;
-        let c = (!LITE && k % 3 === 0) ? mix(tileC, 0x000000, 0.14) : tileC;   // 一排一排的瓦
+        let c = (k % 3 === 0) ? mix(tileC, 0x000000, LITE ? 0.18 : 0.14) : tileC;   // 一排一排的瓦
         // v3.34：錯縫的瓦片接縫（每排錯開半塊）、偶爾一片顏色深淺不同、屋簷最外一排深一點
         if (!LITE && k % 3 !== 0) {
           const off = (Math.floor(k / 3) % 2) * 3;
           if ((x - x0 + 60 + off) % 6 === 0) c = mix(tileC, 0x000000, 0.08);
           else if (st === "E" && H(x >> 1, k, x0) < 0.035) c = mix(tileC, H(x, k, 9) < 0.5 ? 0xFFFFFF : 0x000000, 0.12);
         }
-        if (!LITE && k === 0) c = mix(tileC, 0x000000, 0.22);
+        if (k === 0) c = mix(tileC, 0x000000, 0.22);
         G.set(x, y + lift, za, c, 0); G.set(x, y + lift, zb, c, 0);
       }
-      for (const x of [x0, x1 - 1]) for (let z = za + 1; z < zb; z++) G.set(x, y, z, st === "E" ? p.wall : st === "C" ? 0x6E747C : 0xEEE6D6, 0);
+      // 山牆（三角形那面）：v3.34.7 也用牆面紋理（原本是一整片單色）
+      for (const x of [x0, x1 - 1]) for (let z = za + 1; z < zb; z++) G.set(x, y, z, gableWall(x, y, z), 0);
       if (zb - za > 1) G.inside(x0 + 1, y, za + 1, x1 - 1, y + 1, zb);   // 閣樓裡面看不到，屋瓦的內側面不用畫
     }
     // 山牆上的小閣樓窗

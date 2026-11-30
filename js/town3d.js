@@ -2196,7 +2196,6 @@
         for (let cz = Math.floor(z0); cz < z1; cz++) for (let cx = Math.floor(x0); cx < x1; cx++) {
           // 先用 1×1 的大格判斷：整格都不是草就跳過；邊上的格子再一小格一小格看
           const c4 = [[cx + 0.5, cz + 0.5], [cx + 0.05, cz + 0.05], [cx + 0.95, cz + 0.05], [cx + 0.05, cz + 0.95], [cx + 0.95, cz + 0.95]];
-          if (GRID.coastDist(cx + 0.5, cz + 0.5) > 13) continue;
           const ok = c4.map(([x, z]) => grass(x, z)), all = ok.every(Boolean);
           if (!ok.some(Boolean)) continue;
           for (let q = 0; q < 4; q++) {
@@ -2214,7 +2213,6 @@
         } }
       for (let gz = z0; gz < z1; gz += st) for (let gx = x0; gx < x1; gx += st) {
         const x = gx + (hs2(gx, gz) - 0.5) * st * 0.8, z = gz + (hs2(gz, gx) - 0.5) * st * 0.8;
-        if (GRID.coastDist(x, z) > 12) continue;   // 城外的田那邊不做
         if (!grass(x, z)) continue;
         const h = hs2(x * 3.1, z * 1.7);
         if (h < 0.1) { /* 草的深淺交給貼圖（grassTex） */ }
