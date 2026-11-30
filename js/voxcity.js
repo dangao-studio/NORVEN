@@ -190,26 +190,51 @@
   }
 
   /* ═════════ 四種風格 ═════════ */
+  /* 牆面（v3.34.5 紋理加強，照鐘塔廣場地磚的強度）：
+   * 歐式灰泥：2×2 一小塊深淺跳動、大塊的水漬、靠地面那段髒一點、偶爾一塊灰泥掉了露出紅磚；
+   * 中式磚：錯縫磚每塊三種色調、偶爾一塊深紅或發黑的磚；日式：直的木板一片一片不同色、木節，上半截灰泥也有深淺；
+   * 賽博：水泥板一塊一個色、接縫下面有雨水流下來的痕跡、鏽。遠處（LITE）照舊不做。 */
   const WALL = {
-    E: (p) => (x, y, z) => (!LITE && H(x >> 3, y >> 3, z >> 3) < 0.12 ? mix(p.wall, 0x000000, 0.04) : p.wall),
+    E: (p) => (x, y, z) => {
+      if (LITE) return p.wall;
+      const u = x + z, blot = H(u >> 3, y >> 3, 17), fine = H(u >> 1, y >> 1, 23);
+      // 露出來的紅磚（灰泥掉了一塊）
+      if (blot < 0.035 && y > 6) { const row = y >> 1, off = row % 2 ? 2 : 0; return (y % 2 === 0 || (u + off) % 4 === 0) ? mix(p.wall, 0x8A8070, 0.4) : mix(0xA05A40, 0x000000, H(u >> 2, row, 5) < 0.4 ? 0.12 : 0); }
+      let c = p.wall;
+      if (blot < 0.22) c = mix(c, 0x6A6458, 0.12);          // 水漬、舊一點的一塊
+      else if (blot > 0.88) c = mix(c, 0xFFFFFF, 0.07);     // 補過的新灰泥
+      if (fine < 0.3) c = mix(c, 0x000000, 0.08); else if (fine > 0.8) c = mix(c, 0xFFFFFF, 0.07);
+      if (y < 9) c = mix(c, 0x5A5448, (9 - y) * 0.018);     // 靠地面濺髒
+      return c;
+    },
     C: (p, b) => (x, y, z) => {
       if ((x === b.x0 || x === b.x1 - 1) && (z >= b.z1 - 3 || z <= b.z0 + 2)) return 0x7A2A20;   // 轉角的紅柱子
       if (LITE) return y % 6 === 0 ? 0x9A9890 : (p.wall || 0x6E747C);
-      const row = y >> 1, off = row % 2 ? 2 : 0;
-      if (y % 2 === 0 || (x + off) % 5 === 0) return 0x9A9890;
-      return mix(p.wall || 0x6E747C, 0x000000, (H(x >> 2, row, z) < 0.3) ? 0.1 : 0);
+      const u = x + z, row = y >> 1, off = row % 2 ? 2 : 0;
+      if (y % 2 === 0 || (u + off) % 5 === 0) return 0x9A9890;
+      const t = H((u + off) / 5 | 0, row, z & 1), base = p.wall || 0x6E747C;
+      if (t < 0.04) return mix(base, 0x7A3A2A, 0.45);      // 一塊偏紅的磚
+      if (t > 0.97) return mix(base, 0x000000, 0.3);       // 燻黑的磚
+      return t < 0.33 ? mix(base, 0x000000, 0.12) : t < 0.66 ? base : mix(base, 0xFFFFFF, 0.1);
     },
     J: (p, b, ya, yb) => (x, y, z) => {
       const k = (y - ya) / (yb - ya);
-      if (k > 0.68) return y === yb - 1 ? 0x3A2418 : 0xEEE6D6;
-      if (LITE) return (((x + z) >> 2) % 2) ? (p.wood || 0x4E3424) : mix(p.wood || 0x4E3424, 0x000000, 0.2);
-      return ((x + z) % 2) ? (p.wood || 0x4E3424) : mix(p.wood || 0x4E3424, 0x000000, 0.25);
+      if (k > 0.68) { if (y === yb - 1) return 0x3A2418; return LITE ? 0xEEE6D6 : (H((x + z) >> 1, y >> 1, 31) < 0.25 ? 0xE2D8C6 : 0xEEE6D6); }
+      const wd = p.wood || 0x4E3424;
+      if (LITE) return (((x + z) >> 2) % 2) ? wd : mix(wd, 0x000000, 0.2);
+      const pl = (x + z) >> 1, t = H(pl, 0, 37);           // 一片木板（2 格寬）一個色
+      if ((x + z) % 2 === 0) return mix(wd, 0x000000, 0.3); // 板縫
+      if (H(pl, y >> 2, 41) < 0.04) return mix(wd, 0x000000, 0.4);   // 木節
+      return t < 0.33 ? mix(wd, 0xFFFFFF, 0.08) : t < 0.66 ? wd : mix(wd, 0x000000, 0.1);
     },
     Y: (p) => (x, y, z) => {
       if (x % 9 === 0 || y % 10 === 0) return 0x3E424A;
-      if (LITE) return p.wall || 0x5E626C;
-      const rust = H(x >> 1, 0, z) < 0.1 && H(x, y >> 3, 1) < 0.5;
-      return rust ? mix(p.wall || 0x5E626C, 0x8A5A3A, 0.25) : (p.wall || 0x5E626C);
+      const base = p.wall || 0x5E626C;
+      if (LITE) return base;
+      const pt = H(x / 9 | 0, y / 10 | 0, z & 3), rust = H(x >> 1, 0, z) < 0.1 && H(x, y >> 3, 1) < 0.5;
+      let c = pt < 0.33 ? mix(base, 0x000000, 0.08) : pt > 0.7 ? mix(base, 0xFFFFFF, 0.07) : base;
+      if (y % 10 > 6 && H(x, y / 10 | 0, 7) < 0.3) c = mix(c, 0x2A2C30, 0.18);   // 接縫下面的雨痕
+      return rust ? mix(c, 0x8A5A3A, 0.3) : c;
     }
   };
   function win(G, x0, y0, z, w, h, frame, glass, shop) {
