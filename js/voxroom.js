@@ -1388,8 +1388,13 @@
       const h = hashI(x, z, sd + 77);
       if (g === "grass") {
         const n = vnoise(x, z, 5, sd + 3);
-        if (h < 0.035 + n * 0.05) { G.set(x, 0, z, h < 0.02 ? 0x4E8A44 : 0x7AB05E, F_NOAO); if (h < 0.012) G.set(x, 1, z, 0x5E9A4E, F_NOAO); }
-        else if (h > 0.996) { G.set(x, 0, z, 0x4E8A44, F_NOAO); G.set(x, 1, z, pick([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8], x + z), F_NOAO); }
+        // v3.34.3：草叢密一點、有一片片顏色淺的苜蓿、小花多一點、偶爾一顆小石頭或一朵蘑菇
+        const cl = vnoise(x, z, 9, sd + 11);
+        if (cl > 0.72 && h > 0.5) v.c = mix(c0, 0xB8D88A, 0.28);
+        if (h < 0.06 + n * 0.07) { G.set(x, 0, z, h < 0.03 ? 0x4E8A44 : 0x7AB05E, F_NOAO); if (h < 0.018) G.set(x, 1, z, 0x5E9A4E, F_NOAO); }
+        else if (h > 0.99) { G.set(x, 0, z, 0x4E8A44, F_NOAO); G.set(x, 1, z, pick([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8, 0xF4A040], x + z), F_NOAO); }
+        else if (h > 0.986 && h <= 0.988) G.set(x, 0, z, pick([0x8A8C88, 0x9A9890, 0x7A7C78], x), F_NOAO);
+        else if (h > 0.9845 && h <= 0.9855 && n > 0.5) { G.set(x, 0, z, 0xE8E0D0, F_NOAO); G.set(x, 1, z, 0xC8503A, F_NOAO); }
       } else if (g === "stone" || g === "tile") {
         if (h < 0.006) v.c = pick([0xC8743A, 0xD89A4A, 0x9A5A3A], x * 3 + z);           // 落葉
         else if (h > 0.997 && vnoise(x, z, 7, 22) < 0.2) G.set(x, 0, z, 0x5E8A44, F_NOAO);   // 石縫裡的小草

@@ -1361,6 +1361,7 @@
   // 分段蓋，每段之間讓畫面喘口氣，載入頁的進度條才會動
   const breathe = (onP, p, label) => { if (onP) onP(p, label); return new Promise(r => setTimeout(r, 0)); };
   async function build(onP) {
+    PLATS = [];
     await breathe(onP, 0.04, "整理街道……");
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
     renderer.setPixelRatio(perf.ratio = Math.min(window.devicePixelRatio || 1, MQ() ? 1.25 : isPhone() ? 1.5 : 1.75));
@@ -2091,6 +2092,7 @@
     // 路的外緣（格子旁邊不是路）才鋪石頭路緣，所以不會有路緣跑到別條路中間、也不會有路面疊在一起。
     { const RE = GRID.ROADE, rects = GRID.cells.map(c => [c.x - RE, c.x + GRID.BW + RE, c.z - RE, c.z + GRID.BD + RE]);
       if (BASIN) { const c = BASIN.cell; rects.push([c.x + 11, c.x + GRID.BW + RE, c.z - RE, c.z + GRID.BD + RE]); }
+      ROADRECTS = rects;
       const uniq = a => [...new Set(a.map(v => Math.round(v * 1000) / 1000))].sort((p, q) => p - q);
       const xs = uniq(rects.flatMap(r => [r[0], r[1]])), zs = uniq(rects.flatMap(r => [r[2], r[3]]));
       const NX = xs.length - 1, NZ = zs.length - 1, cov = new Uint8Array(NX * NZ);
@@ -2176,6 +2178,26 @@
         const o = PW + 0.3 + gap / 2 + (hs2(ax, az) - 0.5) * (gap - 1.4);
         if (hs2(az, ax) < 0.6) tree(root, ax + nx * o, az + nz * o, 0.8 + hs2(ax, 9) * 0.3, hs2(az, 11) < 0.25 ? "pine" : [0x6E9E5A, 0x7AAE5A, 0x5E8E4A][Math.floor(hs2(ax, 5) * 3)]);
       } }
+    // 草地上的細節（v3.34.3）：深淺不一的草塊、一叢叢的草、小花、石頭、小灌木、蒲公英
+    { const PROM = 4.9, RE = GRID.ROADE;
+      const nearBasin = (x, z) => BASIN && x > BASIN.x0 - 14 && x < BASIN.x1 + 2 && z > BASIN.z0 - 12 && z < BASIN.z1 + 12;   // 港池邊沒有濱海步道，草地一路到岸壁
+      const grass = (x, z) => !GRID.seaAt(x, z) && GRID.coastDist(x, z) > (nearBasin(x, z) ? 1.1 : PROM)
+        && !GRID.cells.some(c => x > c.x - RE - 0.2 && x < c.x + GRID.BW + RE + 0.2 && z > c.z - RE - 0.2 && z < c.z + GRID.BD + RE + 0.2)
+        && !(BASIN && x > BASIN.x0 - 1 && x < BASIN.x1 + 1 && z > BASIN.z0 - 1 && z < BASIN.z1 + 1)
+        && ![[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => GRID.onRoad(x + a, z + b));
+      const x0 = GRID.minX - 14, x1 = GRID.maxX + 14, z0 = GRID.minZ - 14, z1 = GRID.maxZ + 14, st = 0.8;
+      for (let gz = z0; gz < z1; gz += st) for (let gx = x0; gx < x1; gx += st) {
+        const x = gx + (hs2(gx, gz) - 0.5) * st * 0.8, z = gz + (hs2(gz, gx) - 0.5) * st * 0.8;
+        if (GRID.coastDist(x, z) > 12) continue;   // 城外的田那邊不做
+        if (!grass(x, z)) continue;
+        const h = hs2(x * 3.1, z * 1.7);
+        if (h < 0.1) { const c = h < 0.05 ? 0x7E9E58 : 0x8EAC64; for (let q = 0; q < 3; q++) { const cx = x + (hs2(x, q + 30) - 0.5) * 0.7, cz = z + (hs2(z, q + 30) - 0.5) * 0.7, w = 0.3 + hs2(q, x) * 0.4, d = 0.3 + hs2(q, z) * 0.4; Bg.quad([cx - w, cz - d], [cx - w, cz + d], [cx + w, cz + d], [cx + w, cz - d], 0.004 + q * 0.0005, c); } }   // 深淺不一的草塊（三塊疊成不規則的形狀）
+        else if (h < 0.5) { for (let q = 0; q < 3; q++) { const ox = (hs2(x, q) - 0.5) * 0.3, oz = (hs2(z, q) - 0.5) * 0.3; B.box(0.06, 0.08 + hs2(q, x) * 0.1, 0.06, x + ox, 0, z + oz, 0, q % 2 ? 0x5E8A44 : 0x76A456); } }   // 一叢草
+        else if (h < 0.56) { for (let q = 0; q < 4; q++) { const ox = (hs2(x, q + 5) - 0.5) * 0.4, oz = (hs2(z, q + 5) - 0.5) * 0.4; B.box(0.03, 0.12, 0.03, x + ox, 0, z + oz, 0, 0x4E7A3A); B.box(0.08, 0.06, 0.08, x + ox, 0.12, z + oz, 0, [0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8][Math.floor(hs2(x, z + q) * 4)]); } }   // 小花
+        else if (h < 0.58) { B.box(0.3, 0.14, 0.24, x, 0, z, hs2(x, 1) * 3, 0x8A8C88); B.box(0.16, 0.1, 0.14, x + 0.18, 0, z + 0.1, hs2(z, 1) * 3, 0x9A9C96); }   // 石頭
+        else if (h < 0.6) { B.box(0.5, 0.36, 0.44, x, 0, z, hs2(x, 2) * 3, 0x4E7E3E); B.box(0.34, 0.24, 0.3, x + 0.1, 0.3, z - 0.05, hs2(z, 2) * 3, 0x5E9248); }   // 小灌木
+        else if (h < 0.63) { B.box(0.03, 0.18, 0.03, x, 0, z, 0, 0x6A9A4A); B.box(0.09, 0.09, 0.09, x, 0.18, z, 0, 0xF4F0E4); }   // 蒲公英
+      } }
     // ── 港池：三面岸壁已經跟著岸線蓋了；這裡放船、起重機、魚市攤 ──
     if (BASIN) {
       const { x0, x1, z0, z1 } = BASIN;
@@ -2259,11 +2281,25 @@
       B.box(0.03, 2.6, 0.03, x - 6.4, 2.4, z, ry, 0x2A2A2A); B.box(0.3, 0.2, 0.3, x - 6.4, 2.25, z, ry, 0xE8B83A);
       for (let y = 0.6; y < 4.2; y += 0.9) for (const b2 of [-0.9, 0.9]) B.box(1.8, 0.07, 0.07, x, y, z + b2, ry, c);
     }
+    /* 魚市攤（v3.34.3 縮小到 0.72 倍，人站旁邊比例才對）：攤台上冰盤裡的魚、條紋遮陽篷、
+     * 旁邊有手寫的 A 字立牌、疊起來的木箱、保冷箱、水桶，偶爾掛一盞燈 */
     function stall(x, z, q, ry) {
-      const cs = [0xE8403A, 0x3A8ABA, 0xF4A040][q % 3], sx = x + q * 0, sz = z + q * 2.3;
-      B.box(1.8, 0.75, 1.0, sx + 0.8, 0.06, sz, ry, 0x8A6440); for (let i = 0; i < 4; i++) B.box(0.34, 0.12, 0.34, sx + 0.2 + i * 0.4, 0.81, sz, ry, [0xC8D8E8, 0xE89A8A, 0xD8C8A8, 0xA8C8D8][(i + q) % 4]);
-      for (const a of [0, 1.7]) B.box(0.07, 1.9, 0.07, sx + a, 0.06, sz - 0.6, ry, 0x6A4A30);
-      for (let i = 0; i < 5; i++) B.box(0.38, 0.06, 1.5, sx + 0.08 + i * 0.38, 1.9 - i * 0, sz - 0.2, ry, i % 2 ? 0xF4F0E4 : cs);
+      const K = 0.72, cs = [0xE8403A, 0x3A8ABA, 0xF4A040][q % 3], sx = x, sz = z + q * 2.0;
+      const bx = (w, h, d, lx, y, lz, c) => B.box(w * K, h * K, d * K, sx + lx * K, 0.06 + y * K, sz + lz * K, ry, c);
+      bx(1.8, 0.75, 1.0, 0.8, 0, 0, 0x8A6440); bx(1.84, 0.06, 1.04, 0.8, 0.75, 0, 0x6A4A30);
+      bx(1.7, 0.05, 0.9, 0.8, 0.81, 0, 0xD8E4EC);   // 碎冰
+      for (let i = 0; i < 4; i++) { bx(0.34, 0.08, 0.16, 0.2 + i * 0.4, 0.86, -0.18, [0x9AB0C0, 0xE89A8A, 0xC8B898, 0x8AA0B8][(i + q) % 4]); bx(0.3, 0.07, 0.14, 0.22 + i * 0.4, 0.86, 0.16, [0xE89A8A, 0x9AB0C0, 0x8AA0B8, 0xC8B898][(i + q) % 4]); }
+      for (const a of [0, 1.7]) bx(0.07, 1.9, 0.07, a, 0, -0.6, 0x6A4A30);
+      for (let i = 0; i < 5; i++) bx(0.38, 0.06, 1.5, 0.08 + i * 0.38, 1.9, -0.2, i % 2 ? 0xF4F0E4 : cs);
+      bx(1.9, 0.18, 0.04, 0.8, 1.72, 0.55, cs);   // 篷子前緣的垂邊
+      // A 字立牌（黑板＋白字的幾條線）
+      bx(0.5, 0.7, 0.06, -0.55, 0, 0.55, 0x6A4A30); bx(0.42, 0.5, 0.02, -0.55, 0.12, 0.59, 0x2E3A32);
+      for (let i = 0; i < 3; i++) bx(0.3 - i * 0.06, 0.04, 0.01, -0.55, 0.5 - i * 0.12, 0.6, 0xF4F0E4);
+      // 木箱疊兩層、保冷箱、水桶
+      bx(0.5, 0.36, 0.4, 2.05, 0, -0.1, 0x9A7450); bx(0.46, 0.04, 0.42, 2.05, 0.36, -0.1, 0x7A5A3A); bx(0.44, 0.32, 0.36, 2.07, 0.4, -0.12, 0xA88458);
+      bx(0.56, 0.4, 0.38, 2.1, 0, 0.45, q % 2 ? 0x3A7ABA : 0xE8E4D8); bx(0.6, 0.06, 0.42, 2.1, 0.4, 0.45, q % 2 ? 0x2A5A8A : 0xC8C4B8);
+      bx(0.28, 0.3, 0.28, -0.35, 0, -0.35, 0x5A7A8A); bx(0.3, 0.03, 0.3, -0.35, 0.3, -0.35, 0x3A5A6A);
+      if (q === 1) { bx(0.04, 0.3, 0.04, 1.6, 1.6, 0.45, 0x2E2E32); bx(0.16, 0.18, 0.16, 1.6, 1.42, 0.45, 0xFFD27A); }   // 掛燈
       if (q === 0) features.push([sx, sz, 2]);
     }
     function jetty(x0, z0, len, ry) {
@@ -2686,7 +2722,7 @@
     }
     // 路上跑的車（原本路過的鎮民拿掉了）
     buildTraffic();
-    buildRoadLife();
+    buildRoadLife();   // 在地點之後（buildLife 本來就在蓋完地點後才跑），戶外平台蓋到的路就不畫
   }
   /* ═════════ 馬路的細節（v3.34）：補過的柏油、裂縫、人孔蓋、路邊水溝蓋、油漬、大道的白色邊線、路邊停的車 ═════════
    * 沿著車流的路網（roadNet）每一段走：一般路柏油半寬 1.2、大道 2.7（路寬減掉兩邊人行道）。路口前後 3 單位不放（斑馬線、轉彎）。
@@ -2694,8 +2730,16 @@
   function buildRoadLife() {
     if (!roadNet || !roadNet.list.length) return;
     const B = Batch(), Y = 0.021, ROAD = 0x8A8C92;
+    // 真的是柏油的地方：在路面長方形裡、又不在街區＋人行道裡（有些路只鋪了一半，另一半是草地或河邊，v3.34.2）
+    const SW = GRID.SIDEW + 0.05;
+    const asph = (x, z) => ROADRECTS.some(r => x > r[0] + 0.12 && x < r[1] - 0.12 && z > r[2] + 0.12 && z < r[3] - 0.12)
+      && !GRID.cells.some(c => x > c.x - SW && x < c.x + GRID.BW + SW && z > c.z - SW && z < c.z + GRID.BD + SW)
+      && !PLATS.some(q => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.cs - dz * q.sn) < q.hw && Math.abs(dx * q.sn + dz * q.cs) < q.hd; })   // 戶外地點的平台蓋到的地方
+      && !GRID.seaAt(x, z);
+    ASPH = asph;
     const rq = (cx, cz, w, d, ry, y, c) => { const cs = Math.cos(ry), sn = Math.sin(ry), hx = w / 2, hz = d / 2;
       const P = [[-hx, -hz], [-hx, hz], [hx, hz], [hx, -hz]].map(([a, b2]) => [cx + a * cs + b2 * sn, cz - a * sn + b2 * cs]);
+      if (!P.every(q => asph(q[0], q[1]))) return;
       B.quad(P[0], P[1], P[2], P[3], y, c); };
     const seen = new Set(), oldReg = x => x < GRID.colX[0] - 30;
     let parked = 0;
@@ -2749,14 +2793,16 @@
       if (oldReg(A.x)) for (let t = m0; t < m1; t += 0.7) { if (hs2(t, sd + 7) > 0.3) continue; const side = hs2(t, 8) < 0.5 ? -1 : 1, [x, z] = at(t, side * (hw - 0.1 - hs2(t, 9) * 0.35)); rq(x, z, 0.09, 0.07, hs2(t, 10) * 6, Y + 0.007, [0xC8783A, 0xD8A040, 0xA85A2E][Math.floor(hs2(t, 11) * 3)]); }
       // 大道：兩側白色邊線，停車格的短線
       if (wide) for (const side of [-1, 1]) {
-        const [x, z] = at((m0 + m1) / 2, side * (hw - 0.62)); rq(x, z, 0.06, m1 - m0, ry, Y + 0.009, 0xDCD8CC);
+        for (let t = m0; t < m1 - 0.2; t += 2.3) { const l = Math.min(2.3, m1 - t), [x, z] = at(t + l / 2, side * (hw - 0.62)); rq(x, z, 0.06, l, ry, Y + 0.009, 0xDCD8CC); }
         for (let t = m0 + 0.6; t < m1 - 0.4; t += 2.3) { const [px, pz] = at(t, side * (hw - 0.34)); rq(px, pz, 0.54, 0.05, ry, Y + 0.009, 0xDCD8CC); }
       }
       // 大道邊停的車（停車格裡），有時是一台機車
       if (wide) for (const side of [-1, 1]) for (let t = m0 + 1.75; t < m1 - 1.2; t += 2.3) {
         if (hs2(t * side, sd) > 0.32) continue;
         { const [qx, qz] = at(t, side * (hw + 2.4)), P = GRID.plaza; if (qx > P.x - 0.5 && qx < P.x + GRID.BW + 0.5 && qz > P.z - 0.5 && qz < P.z + GRID.BD + 0.5) continue; }   // 廣場旁邊沒有人行道，不停車
-        const [x, z] = at(t, side * (hw - 0.4)), g = new T.Group(); g.position.set(x, 0.02, z); g.rotation.y = ry + (hs2(t, 1) < 0.5 ? 0 : Math.PI); root.add(g);
+        const [x, z] = at(t, side * (hw - 0.4));
+        if (![-0.9, 0, 0.9].every(dt => { const [qx, qz] = at(t + dt, side * (hw - 0.4)); return asph(qx - uz * 0.45, qz + ux * 0.45) && asph(qx + uz * 0.45, qz - ux * 0.45); })) continue;
+        const g = new T.Group(); g.position.set(x, 0.02, z); g.rotation.y = ry + (hs2(t, 1) < 0.5 ? 0 : Math.PI); root.add(g);
         if (hs2(t, side + 3) < 0.25) {   // 機車
           box(g, 0.14, 0.18, 0.62, mat(0x2A2A2E), 0, 0.02, 0); box(g, 0.2, 0.2, 0.42, mat(CARC[Math.floor(hs2(t, 4) * CARC.length)]), 0, 0.18, -0.05); box(g, 0.16, 0.06, 0.3, mat(0x3A2A22), 0, 0.38, -0.1); box(g, 0.04, 0.3, 0.04, mat(0x2A2A2E), 0, 0.18, 0.28); box(g, 0.3, 0.03, 0.03, mat(0x2A2A2E), 0, 0.48, 0.28);
         } else {
@@ -2774,13 +2820,15 @@
   }
   /* ═════════ 車流：沿著街道中線開（靠右），每個路口隨機轉彎；避開諾文夜市那段街、海、沒有路的地方 ═════════ */
   const cars = [];
-  let roadNet = null;
+  let roadNet = null, ROADRECTS = [], PLATS = [], ASPH = null;
   function buildTraffic() {
     const X = GRID.xr, Z = GRID.zr;
     const AV = [GRID.colX[0] - GRID.AW / 2, GRID.colX[1] - GRID.AW / 2, GRID.rowZ[0] - GRID.AW / 2, GRID.rowZ[1] - GRID.AW / 2];
     const ns = N.locations.filter(l => /夜市/.test(l.id)).map(l => nightStreet(l));
     const okEdge = (x0, z0, x1, z1) => {
-      for (let k = 0; k <= 10; k++) { const x = x0 + (x1 - x0) * k / 10, z = z0 + (z1 - z0) * k / 10; if (!GRID.onRoad(x, z) || GRID.coastDist(x, z) < 3) return false; }
+      const L = Math.hypot(x1 - x0, z1 - z0) || 1, px = -(z1 - z0) / L, pz = (x1 - x0) / L;
+      for (let k = 0; k <= 10; k++) { const x = x0 + (x1 - x0) * k / 10, z = z0 + (z1 - z0) * k / 10; if (!GRID.onRoad(x, z) || GRID.coastDist(x, z) < 3) return false;
+        if (k > 1 && k < 9 && (!GRID.onRoad(x + px, z + pz) || !GRID.onRoad(x - px, z - pz))) return false; }   // 兩個車道都要是路（港池旁那段只鋪了一半，v3.34.3）
       for (const m of ns) if (x0 === x1 && Math.abs(x0 - m.x) < 2.5 && Math.max(z0, z1) > m.z0 - 2 && Math.min(z0, z1) < m.z0 + m.len + 2) return false;
       return true;
     };
@@ -3339,6 +3387,7 @@
   function placePlat(id, x, z, rot) {
     const P = platModel(id), cs = Math.cos(rot || 0), sn = Math.sin(rot || 0);
     P.group.rotation.y = rot || 0; P.group.position.set(x, 0.16, z); root.add(P.group);
+    PLATS.push({ id, x, z, cs, sn, hw: P.W / 3.2 + 0.3, hd: P.D / 3.2 + 0.3 });
     const tw = (mx, mz) => [x + (mx * cs + mz * sn) / 1.6, z + (-mx * sn + mz * cs) / 1.6];
     for (const l of P.lights) { const [lx, lz] = tw(l.x, l.z); lampSpots.push([lx, lz, l.color || 0xFFB060]); }
     P.spots = P.spots.map(sp => { const [sx, sz] = tw(sp.x, sp.z); return Object.assign({}, sp, { x: sx, z: sz, y: sp.y / 1.6 + 0.16, yaw: sp.yaw + (rot || 0) }); });
@@ -5119,6 +5168,13 @@
   N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
+    _fly: (x, z, d) => flyTo(x, z, d || 18),
+    _asph: (x, z) => ASPH ? ASPH(x, z) : null,
+    _onroad: (x, z) => GRID.onRoad(x, z),
+    _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
+    _plats: () => PLATS.map(q => ({ id: q.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), hw: +q.hw.toFixed(1), hd: +q.hd.toFixed(1) })),
+    _edges: () => roadNet ? roadNet.list.flatMap(A => A.out.filter(B => A.x < B.x || (A.x === B.x && A.z < B.z)).map(B => [A.x, A.z, B.x, B.z])) : [],
+    _probe: (x, z) => { const rc = new T.Raycaster(new T.Vector3(x, 40, z), new T.Vector3(0, -1, 0)); rc.camera = camera; rc.layers.enableAll(); const h = rc.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && !(h.object.material && (h.object.material.transparent || h.object.material.colorWrite === false))); if (!h) return null; const o = h.object; let c = null; if (o.geometry.attributes.color && h.face) { const ca = o.geometry.attributes.color; c = [ca.getX(h.face.a), ca.getY(h.face.a), ca.getZ(h.face.a)].map(v => Math.round(v * 255)); } else if (o.material && o.material.color) c = o.material.color.getHexString(); const ch = []; let q = o; while (q && ch.length < 4) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 50) : "")); q = q.parent; } return { y: +h.point.y.toFixed(3), c, chain: ch.join("<") }; },
     // 除錯：畫面上某一點打到什麼（px, py 是 -1～1）
     _pick: (px, py) => { const rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(px, py), camera); rc.layers.enableAll(); return rc.intersectObjects(scene.children, true).filter(h => h.object.type !== "Points").slice(0, 5).map(h => { const o = h.object; o.geometry.computeBoundingBox(); const ch = []; let q = o; while (q) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 60) : "")); q = q.parent; } return { p: h.point.toArray().map(v => +v.toFixed(2)), geo: o.geometry.type, size: o.geometry.boundingBox.getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)), chain: ch.join(" < ") }; }); } };
 })();
