@@ -380,7 +380,11 @@
         for (let x = x0 + 2; x < x1 - 2; x++) for (let y = 4; y < 24; y++) {
           const open = (x - x0) % 6 !== 0 && H(x >> 1, 3, 1) < 0.4 && y > 8 && y < 20 && Math.abs(x - doorX) > 3;
           const isDoor = Math.abs(x - doorX) <= 3 && y < 22;
-          if (isDoor) { G.del(x, y, zf); if (y === 4) G.set(x, y, zf, 0x5A3A26, 0); continue; }
+          // v3.34.6：門口往裡縮一格，裡面是一對紅木門（原本只挖空，從外面看得穿）：門縫、門環、上面一條透光的格窗
+          if (isDoor) { G.del(x, y, zf); const dxi = x - doorX;
+            if (y === 4) { G.set(x, y, zf, 0x5A3A26, 0); continue; }
+            const c = y >= 19 ? ((dxi + y) % 2 ? 0x3A1A12 : 0xFFD890) : dxi === 0 ? 0x2A120C : Math.abs(dxi) === 3 ? 0x4A1E14 : (y === 12 && Math.abs(dxi) === 1) ? 0xD8B040 : (y % 5 === 0 ? 0x5A2216 : 0x7A2E1E);
+            G.set(x, y, zf - 1, c, y >= 19 && (dxi + y) % 2 === 0 ? F_WIN : 0); continue; }
           if (open) { G.del(x, y, zf); G.set(x, y, zf - 1, 0xFFD890, F_WIN); }
           else G.set(x, y, zf, (x - x0) % 6 === 0 ? 0x5A1E16 : y % 6 === 0 ? 0x6A2A1E : 0x8A3A26, 0);
         }

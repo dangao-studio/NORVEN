@@ -5197,6 +5197,7 @@
     _fly: (x, z, d) => flyTo(x, z, d || 18),
     _asph: (x, z) => ASPH ? ASPH(x, z) : null,
     _onroad: (x, z) => GRID.onRoad(x, z),
+    _loc: id => { const out = []; scene.traverse(o => { if (o.userData && o.userData.loc === id) { let n = 0; o.traverse(q => { if (q.isMesh) n += q.geometry.attributes.position.count; }); out.push({ p: o.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), vis: o.visible, ch: o.children.length, n }); } }); return { out, cam: [cam.tx, cam.tz, cam.dist].map(v => v && +v.toFixed(1)) }; },
     _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
     _plats: () => PLATS.map(q => ({ id: q.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), hw: +q.hw.toFixed(1), hd: +q.hd.toFixed(1) })),
     _edges: () => roadNet ? roadNet.list.flatMap(A => A.out.filter(B => A.x < B.x || (A.x === B.x && A.z < B.z)).map(B => [A.x, A.z, B.x, B.z])) : [],
