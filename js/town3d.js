@@ -1361,7 +1361,7 @@
   // 分段蓋，每段之間讓畫面喘口氣，載入頁的進度條才會動
   const breathe = (onP, p, label) => { if (onP) onP(p, label); return new Promise(r => setTimeout(r, 0)); };
   async function build(onP) {
-    PLATS = [];
+    PLATS = []; NPCFIX = [];
     await breathe(onP, 0.04, "整理街道……");
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
     renderer.setPixelRatio(perf.ratio = Math.min(window.devicePixelRatio || 1, MQ() ? 1.25 : isPhone() ? 1.5 : 1.75));
@@ -1547,6 +1547,7 @@
     clouds.forEach(c => c.traverse(m => { m.castShadow = false; }));
     blockify(root);
     buildGroundMap();
+    try { buildNPCs(); } catch (e) { console.warn("NPC", e); }
     bindInput(renderer.domElement);
     built = true;
     await breathe(onP, 1, "好了！");
@@ -2342,6 +2343,7 @@
       bx(0.28, 0.3, 0.28, -0.35, 0, -0.35, 0x5A7A8A); bx(0.3, 0.03, 0.3, -0.35, 0.3, -0.35, 0x3A5A6A);
       if (q === 1) { bx(0.04, 0.3, 0.04, 1.6, 1.6, 0.45, 0x2E2E32); bx(0.16, 0.18, 0.16, 1.6, 1.42, 0.45, 0xFFD27A); }   // 掛燈
       if (q === 0) features.push([sx, sz, 2]);
+      NPCFIX.push({ role: "fish", x: sx + 0.8 * K, z: sz - 0.78 * K, yaw: ry, h0: 6, h1: 18 });
     }
     function jetty(x0, z0, len, ry) {
       // 沿著 ry 方向往海裡伸（ry：繞 y 的角度，0 是 +z）；用區域座標 (u 往外, v 橫向) 換成世界座標
@@ -2765,6 +2767,152 @@
     buildTraffic();
     buildRoadLife();   // 在地點之後（buildLife 本來就在蓋完地點後才跑），戶外平台蓋到的路就不畫
   }
+  /* ═════════ NPC（v3.35）：不是 16 位居民的一般鎮民 ═════════
+   * 定點的：攤販（港邊魚攤、夜市和市集的攤子、推車、報攤、花亭後面）、舞台上的街頭藝人、碼頭釣魚的人；照時間出現（夜市晚上、其他白天）。
+   * 走路的：少量（高畫質 6 個、手機 3 個）在人行道上散步，走到一個點停一下再走，晚上回家（不見）。
+   * 外觀是拼裝的：膚色、髮型、髮色、上衣、褲子、鞋子、圍裙、帽子隨機組合，畫成 64×64 麥塊 skin（canvas），用 blocky 的方塊小人。
+   * 點不到、沒有名牌；偶爾冒一句台詞泡泡。 */
+  const NPC = { list: [], n: 0 };
+  const NPC_ACT = { night: "cook", busk: "drum", stall: "look", news: "look", fish: "work" };
+  const NPC_LINE = {
+    fish: ["今天的鯖魚很新鮮喔", "剛上岸的！", "來看看，算你便宜", "小卷剩最後幾尾了"],
+    night: ["熱騰騰的喔～", "要不要加辣？", "排隊排隊，馬上好", "來一份嗎？", "最後一鍋了"],
+    stall: ["慢慢看喔", "這個是手工做的", "早安～", "需要幫忙說一聲"],
+    news: ["今日報紙！", "諾文日報，剛送到"],
+    busk: ["♪～", "謝謝捧場！", "下一首～"],
+    fisher: ["……", "今天不太咬", "噓，別嚇跑魚"],
+    walk: ["今天天氣真好", "等等去買麵包", "咦，鐘塔幾點了", "好像要起霧了"]
+  };
+  function npcSkin(seed, role) {
+    const R = k => hs2(seed * 7.13 + k, seed * 3.7 - k);
+    const pick = (a, k) => a[Math.floor(R(k) * a.length) % a.length];
+    const hex = c => "#" + c.toString(16).padStart(6, "0");
+    const SKIN = [0xF2D3B3, 0xE8C29E, 0xD4A47C, 0xB07A52, 0x8A5A3A, 0xF6DECA];
+    const HAIR = [0x2A2220, 0x4A3226, 0x6A4A32, 0xA8783E, 0xD8B878, 0x8A8A8E, 0xE8E4DC, 0x3A2A4A, 0x8A3A2A];
+    const TOP = [0x3A6A9A, 0xC85A4A, 0x5A8A5A, 0xE8D8B0, 0x6A5A8A, 0xF4F0E4, 0x2E3A4A, 0xD8A040, 0x8A6A4A, 0x4A8A8A];
+    const BOT = [0x2E3442, 0x4A4A52, 0x5A4A3A, 0x3A4A6A, 0x6A6458, 0x2A2A2E];
+    const old = R(1) < 0.18, sk = pick(SKIN, 2), hair = old ? pick([0x8A8A8E, 0xE8E4DC, 0xB8B4AC], 3) : pick(HAIR, 3);
+    const top = pick(TOP, 4), bot = pick(BOT, 5), shoe = pick([0x2A2220, 0x5A3A26, 0xE8E4DC, 0x3A3A40], 6);
+    const longH = R(7) < 0.4, apron = role === "fish" || role === "night" || role === "stall" ? (role === "fish" ? 0x3A6A8A : pick([0xF4F0E4, 0x8A3A2A, 0x3A5A4A, 0xD8C8A0], 8)) : null;
+    const hat = role === "fish" || role === "fisher" ? (R(9) < 0.5 ? "cap" : "straw") : role === "busk" ? "beanie" : R(9) < 0.15 ? "cap" : null;
+    const hatC = hat === "straw" ? 0xD8B868 : hat === "beanie" ? pick([0xC85A4A, 0x3A6A9A, 0xE8C060], 10) : pick([0x3A5A8A, 0xC85A4A, 0x2E3A4A, 0xF4F0E4], 10);
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+    const g = cv.getContext("2d"), F = (c, x, y, w, h) => { g.fillStyle = hex(c); g.fillRect(x, y, w, h); };
+    const shade = (c, k) => { const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255, f = v => Math.max(0, Math.min(255, Math.round(v * k))); return (f(r) << 16) | (f(gg) << 8) | f(b); };
+    // 頭（0,0 起：上 8,0　下 16,0　右 0,8　前 8,8　左 16,8　後 24,8）
+    F(sk, 0, 0, 32, 16);
+    F(hair, 8, 0, 8, 8); F(hair, 24, 8, 8, 8 * (longH ? 1 : 0.75));
+    for (const x of [0, 16]) F(hair, x, 8, 8, longH ? 7 : 3);
+    F(hair, 8, 8, 8, 2); if (R(11) < 0.5) F(hair, 8, 10, 2, 1); else F(hair, 14, 10, 2, 1);   // 瀏海
+    if (longH) { F(hair, 8, 10, 1, 5); F(hair, 15, 10, 1, 5); }
+    F(0xFFFFFF, 9, 12, 2, 1); F(0xFFFFFF, 13, 12, 2, 1); F(0x2A2220, 10, 12, 1, 1); F(0x2A2220, 13, 12, 1, 1);   // 眼睛
+    F(shade(sk, 0.8), 11, 14, 2, 1);   // 嘴
+    if (old && R(12) < 0.5) F(hair, 10, 14, 4, 2);   // 鬍子
+    // 帽子（外層 32,0 起）
+    if (hat) { F(hatC, 40, 0, 8, 8); for (const x of [32, 40, 48, 56]) F(hatC, x, 8, 8, hat === "beanie" ? 3 : 2); if (hat === "straw") F(shade(hatC, 0.8), 32, 10, 32, 1); }
+    // 身體（16,16 起：上 20,16　下 28,16　右 16,20　前 20,20　左 28,20　後 32,20）
+    F(top, 16, 16, 24, 16); F(shade(top, 0.85), 16, 30, 24, 2);
+    F(shade(top, 0.75), 23, 20, 2, 1);   // 領口
+    // 手（右 40,16；左 32,48）：上面 4 格袖子，下面皮膚
+    for (const [u, v] of [[40, 16], [32, 48]]) { F(sk, u, v, 16, 16); F(top, u + 4, v, 4, 4); F(top, u, v + 4, 16, 4); }
+    // 腳（右 0,16；左 16,48）：褲子，最下兩格鞋
+    for (const [u, v] of [[0, 16], [16, 48]]) { F(bot, u, v, 16, 16); F(shoe, u, v + 14, 16, 2); F(shoe, u + 8, v, 4, 4); }
+    // 圍裙（身體外層 20,36 前面）
+    if (apron) { F(apron, 21, 38, 6, 10); F(apron, 22, 36, 4, 2); F(shade(apron, 0.8), 20, 40, 8, 1); F(shade(apron, 0.8), 32, 40, 8, 1); }
+    return cv;
+  }
+  function npcMake(role, seed, x, z, yaw) {
+    const id = "npc:" + (NPC.n++);
+    N.skins[id] = { canvas: npcSkin(seed, role), slim: false };
+    const ch = N.blocky.make(T, id); if (!ch) return null;
+    const g = new T.Group(); g.scale.setScalar(1.45); root.add(g);
+    const k = 0.431 * (0.9 + hs2(seed, 9) * 0.1); ch.root.scale.setScalar(k); ch.k = k; g.add(ch.root);
+    ch.root.traverse(o => { if (o.isMesh) { delete o.userData.char; o.castShadow = true; } });
+    const n = { id, role, ch, g, pos: new T.Vector3(x, 0, z), yaw, path: [], wait: 1 + hs2(seed, 3) * 4, sayT: 10 + hs2(seed, 4) * 40, seed };
+    g.position.set(x, groundAt(x, z), z); ch.root.rotation.y = yaw;
+    NPC.list.push(n); return n;
+  }
+  function buildNPCs() {
+    if (!N.blocky || !N.skins) return;
+    let seed = 11;
+    // 港邊魚攤
+    for (const f of NPCFIX) { const n = npcMake(f.role, seed++, f.x, f.z, f.yaw); if (n) Object.assign(n, { fixed: true, h0: f.h0, h1: f.h1 }); }
+    // 平台上的攤子、推車、報攤、花亭、舞台、碼頭
+    for (const q of PLATS) {
+      const P = q.P; if (!P || !P.items) continue;
+      const night = /夜市/.test(P.id);
+      let busk = 0, fish = 0;
+      for (const it of P.items) {
+        let role = null;
+        const BEHIND = [[0, -0.95], [0, -0.75], [0, -1.15], [0.95, -0.3], [-0.95, -0.3], [1.15, 0], [-1.15, 0]];
+        if (it.type === "stall" || it.type === "kiosk") role = night ? "night" : "stall";
+        else if (it.type === "cart") role = night ? "night" : "stall";
+        else if (it.type === "newsstand") role = "news";
+        else if (it.type === "stage" && !busk++) role = "busk";
+        else if (it.type === "dock" && !fish++) role = "fisher";
+        if (!role) continue;
+        let sp = null;
+        if (role === "busk") { const [x, z] = it.at(0, 0); sp = { x, z, yaw: it.yaw }; }
+        else if (role === "fisher") { const [x, z] = it.at(0, 1.4); sp = { x, z, yaw: it.yaw }; }
+        else sp = it.stand(role === "news" ? [[0.95, 0.2], [-0.95, 0.2], [1.15, 0.4], [-1.15, 0.4]].concat(BEHIND) : BEHIND);
+        if (!sp) continue;
+        if (!HQ() && role === "stall" && (seed % 2)) { seed++; continue; }   // 手機：一般攤子隔一個才有人
+        const n = npcMake(role, seed++, sp.x, sp.z, sp.yaw); if (!n) continue;
+        Object.assign(n, { fixed: true, h0: night ? 17 : role === "fisher" ? 5 : 7, h1: night ? 24 : role === "fisher" ? 17 : 19, plat: true });
+        if (role === "fisher") n.ch.setPose("sit", -0.42 / n.ch.k);
+      }
+    }
+    // 走路的
+    const cells = GRID.cells.filter(c => c.kind === "near" || c.kind === "loc" || c.kind === "plaza");
+    const nW = HQ() ? 6 : 3;
+    for (let i = 0; i < nW && cells.length; i++) {
+      const c = cells[Math.floor(hs2(i, 77) * cells.length)], p = npcSidewalk(c, i);
+      const n = npcMake("walk", seed++, p.x, p.z, 0); if (n) Object.assign(n, { walker: true, h0: 7, h1: 21, home: c });
+    }
+  }
+  // 人行道上隨便一點（街區外圍、人行道中間）
+  function npcSidewalk(c, k) {
+    const s = GRID.SIDEW / 2, side = Math.floor(hs2(k, c.x) * 4), t = hs2(c.z, k + 1);
+    const x = side === 0 ? c.x - s : side === 1 ? c.x + GRID.BW + s : c.x + t * GRID.BW;
+    const z = side === 2 ? c.z - s : side === 3 ? c.z + GRID.BD + s : c.z + t * GRID.BD;
+    return new T.Vector3(x, 0, z);
+  }
+  function npcSay(n) {
+    const L = NPC_LINE[n.role] || NPC_LINE.walk, text = L[Math.floor(Math.random() * L.length)];
+    const sp = bubbleSprite(text, 0x8A846F, "");
+    root.add(sp);
+    bubbles.push({ id: n.id, npc: n, sp, age: 0, life: 3.2, w: sp.scale.x * 0.8, h: sp.scale.y * 0.8 });
+  }
+  function npcFrame(dt, tt) {
+    if (!NPC.list.length) return;
+    const h = state ? state.min / 60 : 12;
+    for (const n of NPC.list) {
+      const on = n.h1 > 24 ? (h >= n.h0 || h < n.h1 - 24) : h >= n.h0 && h < n.h1;
+      // 離鏡頭太遠就不畫（每個人 12 個方塊，40 個人全畫很吃手機）
+      const far = Math.hypot(n.pos.x - camera.position.x, n.pos.z - camera.position.z) > (HQ() ? 80 : 55);
+      n.g.visible = on && !far;
+      if (!on || (far && !n.walker)) continue;
+      let walking = false;
+      if (n.walker && dt > 0) {
+        if (n.path.length) {
+          const tgt = n.path[0], d = tgt.clone().sub(n.pos); d.y = 0;
+          const len = d.length(), sp = WALK * 0.75;
+          if (len > 0.001) n.wantYaw = Math.atan2(d.x, d.z);
+          if (len < sp * dt) { n.pos.copy(tgt); n.path.shift(); } else n.pos.add(d.multiplyScalar(sp * dt / len));
+          walking = true;
+        } else if ((n.wait -= dt) <= 0) {
+          // 下一站：自己或隔壁街區的人行道（短路程，找路才不會卡）
+          const near = GRID.cells.filter(c => (c.kind === "near" || c.kind === "loc" || c.kind === "plaza") && Math.abs(c.x - n.home.x) < 40 && Math.abs(c.z - n.home.z) < 50);
+          const c = near[Math.floor(Math.random() * near.length)] || n.home, goal = npcSidewalk(c, Math.floor(Math.random() * 1000));
+          n.path = wPath(n.pos, goal) || []; n.home = c; n.wait = 2 + Math.random() * 5;
+        }
+        n.g.position.set(n.pos.x, groundAt(n.pos.x, n.pos.z), n.pos.z);
+        n.yaw = turnTo(n.yaw, walking ? n.wantYaw : n.yaw, Math.min(1, dt * 10)); n.ch.root.rotation.y = n.yaw;
+      }
+      n.ch.update(dt, tt, { walking, speed: WALK * 0.75, act: walking ? null : NPC_ACT[n.role] || null });
+      if (dt > 0 && cam.dist < 40 && (n.sayT -= dt) <= 0) { n.sayT = 25 + Math.random() * 50; if (camera.position.distanceTo(n.g.position) < 45) npcSay(n); }
+    }
+  }
   /* ═════════ 馬路的細節（v3.34）：補過的柏油、裂縫、人孔蓋、路邊水溝蓋、油漬、大道的白色邊線、路邊停的車 ═════════
    * 沿著車流的路網（roadNet）每一段走：一般路柏油半寬 1.2、大道 2.7（路寬減掉兩邊人行道）。路口前後 3 單位不放（斑馬線、轉彎）。
    * 全部壓成一塊網格；平貼在路面上（0.021～0.03），比中線虛線、斑馬線低。 */
@@ -2861,7 +3009,7 @@
   }
   /* ═════════ 車流：沿著街道中線開（靠右），每個路口隨機轉彎；避開諾文夜市那段街、海、沒有路的地方 ═════════ */
   const cars = [];
-  let roadNet = null, ROADRECTS = [], PLATS = [], ASPH = null;
+  let roadNet = null, ROADRECTS = [], PLATS = [], ASPH = null, NPCFIX = [];
   function buildTraffic() {
     const X = GRID.xr, Z = GRID.zr;
     const AV = [GRID.colX[0] - GRID.AW / 2, GRID.colX[1] - GRID.AW / 2, GRID.rowZ[0] - GRID.AW / 2, GRID.rowZ[1] - GRID.AW / 2];
@@ -3270,9 +3418,10 @@
         w.name.visible = (cam.dist < 26 || w.ring.visible) && w.fade > 0.5;
       }
     }
+    npcFrame(dtW, ttW);
     // 泡泡
     for (let i = bubbles.length - 1; i >= 0; i--) {
-      const b = bubbles[i], w = walkers[b.id];
+      const b = bubbles[i], w = walkers[b.id] || b.npc;
       b.age += dt;
       const life = b.life;
       const a = b.age < 0.25 ? b.age / 0.25 : b.age > life - 0.6 ? Math.max(0, (life - b.age) / 0.6) : 1;
@@ -3422,7 +3571,7 @@
     free.sort((a, b) => Math.hypot(a[0], a[1] - D * 0.1) - Math.hypot(b[0], b[1] - D * 0.1));
     const stand = [];
     for (const f of free) { if (stand.length >= 16) break; if (stand.every(q => Math.hypot(q[0] - f[0], q[1] - f[1]) > 0.75)) stand.push(f); }
-    return { W, D, group, occ: vr.occ, spots: spotsOf(vr, place), lights: vr.lights, stand };
+    return { W, D, group, occ: vr.occ, spots: spotsOf(vr, place), lights: vr.lights, stand, spec, place };
   }
   // 把平台擺進小鎮：中心 (x, z)，rot 是繞 y 軸的角度；回傳的座位、擋路格子都換成小鎮座標
   function placePlat(id, x, z, rot) {
@@ -3434,6 +3583,15 @@
     P.spots = P.spots.map(sp => { const [sx, sz] = tw(sp.x, sp.z); return Object.assign({}, sp, { x: sx, z: sz, y: sp.y / 1.6 + 0.16, yaw: sp.yaw + (rot || 0) }); });
     P.stand = P.stand.map(([mx, mz]) => tw(mx, mz));
     P.x = x; P.z = z; P.rot = rot || 0; P.tw = tw;
+    // 擺設在小鎮上的位置和面向（NPC 要站在攤子後面）
+    const oc = P.occ, freeL = (lx, lz) => { if (!oc) return true; for (const [dx, dz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const cx = Math.floor((lx + dx - oc.x0) / oc.C), cz = Math.floor((lz + dz - oc.z0) / oc.C); if (cx < 0 || cz < 0 || cx >= oc.nx || cz >= oc.nz || oc.data[cz * oc.nx + cx]) return false; } return true; };
+    P.items = (P.spec || []).map(it => { const [mx, mz] = P.place(it[1], it[2]), o = it[3] || {}, a = (o.rot || 0) * Math.PI / 180;
+      const loc = (fx, fz) => [mx + fx * Math.cos(a) + fz * Math.sin(a), mz - fx * Math.sin(a) + fz * Math.cos(a)];
+      // 找攤子旁邊空的一格站（先後面、再兩側），面向攤子
+      const stand = cands => { for (const [fx, fz] of cands) { const [lx, lz] = loc(fx, fz); if (freeL(lx, lz)) { const [x2, z2] = tw(lx, lz), [cx2, cz2] = tw(mx, mz); return { x: x2, z: z2, yaw: Math.atan2(cx2 - x2, cz2 - z2) }; } } return null; };
+      return { type: it[0], mx, mz, a, o, yaw: a + (rot || 0), at: (fx, fz) => tw(...loc(fx, fz)), stand }; });
+    P.id = id;
+    PLATS[PLATS.length - 1].P = P;
     P.local = (tx, tz) => { const dx = (tx - x) * 1.6, dz = (tz - z) * 1.6; return [dx * cs - dz * sn, dx * sn + dz * cs]; };
     return P;
   }
@@ -5213,6 +5371,7 @@
     _asph: (x, z) => ASPH ? ASPH(x, z) : null,
     _onroad: (x, z) => GRID.onRoad(x, z),
     _cd: (x, z) => GRID.coastDist(x, z),
+    _npcs: () => NPC.list.map(n => ({ role: n.role, x: +n.pos.x.toFixed(1), z: +n.pos.z.toFixed(1), vis: n.g.visible, gy: +n.g.position.y.toFixed(2), wp: n.ch.root.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), rv: n.ch.root.visible, par: !!n.g.parent })),
     _far: () => GRID.cells.filter(c => c.kind === "far").map(c => [c.x + 7, c.z + 10]),
     _loc: id => { const out = []; scene.traverse(o => { if (o.userData && o.userData.loc === id) { let n = 0; o.traverse(q => { if (q.isMesh) n += q.geometry.attributes.position.count; }); out.push({ p: o.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), vis: o.visible, ch: o.children.length, n }); } }); return { out, cam: [cam.tx, cam.tz, cam.dist].map(v => v && +v.toFixed(1)) }; },
     _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
