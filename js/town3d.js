@@ -1361,6 +1361,7 @@
   // 分段蓋，每段之間讓畫面喘口氣，載入頁的進度條才會動
   const breathe = (onP, p, label) => { if (onP) onP(p, label); return new Promise(r => setTimeout(r, 0)); };
   async function build(onP) {
+    PLATS = [];
     await breathe(onP, 0.04, "整理街道……");
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
     renderer.setPixelRatio(perf.ratio = Math.min(window.devicePixelRatio || 1, MQ() ? 1.25 : isPhone() ? 1.5 : 1.75));
@@ -2091,6 +2092,7 @@
     // 路的外緣（格子旁邊不是路）才鋪石頭路緣，所以不會有路緣跑到別條路中間、也不會有路面疊在一起。
     { const RE = GRID.ROADE, rects = GRID.cells.map(c => [c.x - RE, c.x + GRID.BW + RE, c.z - RE, c.z + GRID.BD + RE]);
       if (BASIN) { const c = BASIN.cell; rects.push([c.x + 11, c.x + GRID.BW + RE, c.z - RE, c.z + GRID.BD + RE]); }
+      ROADRECTS = rects;
       const uniq = a => [...new Set(a.map(v => Math.round(v * 1000) / 1000))].sort((p, q) => p - q);
       const xs = uniq(rects.flatMap(r => [r[0], r[1]])), zs = uniq(rects.flatMap(r => [r[2], r[3]]));
       const NX = xs.length - 1, NZ = zs.length - 1, cov = new Uint8Array(NX * NZ);
@@ -2686,7 +2688,7 @@
     }
     // 路上跑的車（原本路過的鎮民拿掉了）
     buildTraffic();
-    buildRoadLife();
+    buildRoadLife();   // 在地點之後（buildLife 本來就在蓋完地點後才跑），戶外平台蓋到的路就不畫
   }
   /* ═════════ 馬路的細節（v3.34）：補過的柏油、裂縫、人孔蓋、路邊水溝蓋、油漬、大道的白色邊線、路邊停的車 ═════════
    * 沿著車流的路網（roadNet）每一段走：一般路柏油半寬 1.2、大道 2.7（路寬減掉兩邊人行道）。路口前後 3 單位不放（斑馬線、轉彎）。
@@ -2694,8 +2696,16 @@
   function buildRoadLife() {
     if (!roadNet || !roadNet.list.length) return;
     const B = Batch(), Y = 0.021, ROAD = 0x8A8C92;
+    // 真的是柏油的地方：在路面長方形裡、又不在街區＋人行道裡（有些路只鋪了一半，另一半是草地或河邊，v3.34.2）
+    const SW = GRID.SIDEW + 0.05;
+    const asph = (x, z) => ROADRECTS.some(r => x > r[0] + 0.12 && x < r[1] - 0.12 && z > r[2] + 0.12 && z < r[3] - 0.12)
+      && !GRID.cells.some(c => x > c.x - SW && x < c.x + GRID.BW + SW && z > c.z - SW && z < c.z + GRID.BD + SW)
+      && !PLATS.some(q => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.cs - dz * q.sn) < q.hw && Math.abs(dx * q.sn + dz * q.cs) < q.hd; })   // 戶外地點的平台蓋到的地方
+      && !GRID.seaAt(x, z);
+    ASPH = asph;
     const rq = (cx, cz, w, d, ry, y, c) => { const cs = Math.cos(ry), sn = Math.sin(ry), hx = w / 2, hz = d / 2;
       const P = [[-hx, -hz], [-hx, hz], [hx, hz], [hx, -hz]].map(([a, b2]) => [cx + a * cs + b2 * sn, cz - a * sn + b2 * cs]);
+      if (!P.every(q => asph(q[0], q[1]))) return;
       B.quad(P[0], P[1], P[2], P[3], y, c); };
     const seen = new Set(), oldReg = x => x < GRID.colX[0] - 30;
     let parked = 0;
@@ -2749,14 +2759,16 @@
       if (oldReg(A.x)) for (let t = m0; t < m1; t += 0.7) { if (hs2(t, sd + 7) > 0.3) continue; const side = hs2(t, 8) < 0.5 ? -1 : 1, [x, z] = at(t, side * (hw - 0.1 - hs2(t, 9) * 0.35)); rq(x, z, 0.09, 0.07, hs2(t, 10) * 6, Y + 0.007, [0xC8783A, 0xD8A040, 0xA85A2E][Math.floor(hs2(t, 11) * 3)]); }
       // 大道：兩側白色邊線，停車格的短線
       if (wide) for (const side of [-1, 1]) {
-        const [x, z] = at((m0 + m1) / 2, side * (hw - 0.62)); rq(x, z, 0.06, m1 - m0, ry, Y + 0.009, 0xDCD8CC);
+        for (let t = m0; t < m1 - 0.2; t += 2.3) { const l = Math.min(2.3, m1 - t), [x, z] = at(t + l / 2, side * (hw - 0.62)); rq(x, z, 0.06, l, ry, Y + 0.009, 0xDCD8CC); }
         for (let t = m0 + 0.6; t < m1 - 0.4; t += 2.3) { const [px, pz] = at(t, side * (hw - 0.34)); rq(px, pz, 0.54, 0.05, ry, Y + 0.009, 0xDCD8CC); }
       }
       // 大道邊停的車（停車格裡），有時是一台機車
       if (wide) for (const side of [-1, 1]) for (let t = m0 + 1.75; t < m1 - 1.2; t += 2.3) {
         if (hs2(t * side, sd) > 0.32) continue;
         { const [qx, qz] = at(t, side * (hw + 2.4)), P = GRID.plaza; if (qx > P.x - 0.5 && qx < P.x + GRID.BW + 0.5 && qz > P.z - 0.5 && qz < P.z + GRID.BD + 0.5) continue; }   // 廣場旁邊沒有人行道，不停車
-        const [x, z] = at(t, side * (hw - 0.4)), g = new T.Group(); g.position.set(x, 0.02, z); g.rotation.y = ry + (hs2(t, 1) < 0.5 ? 0 : Math.PI); root.add(g);
+        const [x, z] = at(t, side * (hw - 0.4));
+        if (![-0.9, 0, 0.9].every(dt => { const [qx, qz] = at(t + dt, side * (hw - 0.4)); return asph(qx - uz * 0.45, qz + ux * 0.45) && asph(qx + uz * 0.45, qz - ux * 0.45); })) continue;
+        const g = new T.Group(); g.position.set(x, 0.02, z); g.rotation.y = ry + (hs2(t, 1) < 0.5 ? 0 : Math.PI); root.add(g);
         if (hs2(t, side + 3) < 0.25) {   // 機車
           box(g, 0.14, 0.18, 0.62, mat(0x2A2A2E), 0, 0.02, 0); box(g, 0.2, 0.2, 0.42, mat(CARC[Math.floor(hs2(t, 4) * CARC.length)]), 0, 0.18, -0.05); box(g, 0.16, 0.06, 0.3, mat(0x3A2A22), 0, 0.38, -0.1); box(g, 0.04, 0.3, 0.04, mat(0x2A2A2E), 0, 0.18, 0.28); box(g, 0.3, 0.03, 0.03, mat(0x2A2A2E), 0, 0.48, 0.28);
         } else {
@@ -2774,7 +2786,7 @@
   }
   /* ═════════ 車流：沿著街道中線開（靠右），每個路口隨機轉彎；避開諾文夜市那段街、海、沒有路的地方 ═════════ */
   const cars = [];
-  let roadNet = null;
+  let roadNet = null, ROADRECTS = [], PLATS = [], ASPH = null;
   function buildTraffic() {
     const X = GRID.xr, Z = GRID.zr;
     const AV = [GRID.colX[0] - GRID.AW / 2, GRID.colX[1] - GRID.AW / 2, GRID.rowZ[0] - GRID.AW / 2, GRID.rowZ[1] - GRID.AW / 2];
@@ -3339,6 +3351,7 @@
   function placePlat(id, x, z, rot) {
     const P = platModel(id), cs = Math.cos(rot || 0), sn = Math.sin(rot || 0);
     P.group.rotation.y = rot || 0; P.group.position.set(x, 0.16, z); root.add(P.group);
+    PLATS.push({ id, x, z, cs, sn, hw: P.W / 3.2 + 0.3, hd: P.D / 3.2 + 0.3 });
     const tw = (mx, mz) => [x + (mx * cs + mz * sn) / 1.6, z + (-mx * sn + mz * cs) / 1.6];
     for (const l of P.lights) { const [lx, lz] = tw(l.x, l.z); lampSpots.push([lx, lz, l.color || 0xFFB060]); }
     P.spots = P.spots.map(sp => { const [sx, sz] = tw(sp.x, sp.z); return Object.assign({}, sp, { x: sx, z: sz, y: sp.y / 1.6 + 0.16, yaw: sp.yaw + (rot || 0) }); });
@@ -5119,6 +5132,12 @@
   N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
+    _fly: (x, z, d) => flyTo(x, z, d || 18),
+    _asph: (x, z) => ASPH ? ASPH(x, z) : null,
+    _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
+    _plats: () => PLATS.map(q => ({ id: q.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), hw: +q.hw.toFixed(1), hd: +q.hd.toFixed(1) })),
+    _edges: () => roadNet ? roadNet.list.flatMap(A => A.out.filter(B => A.x < B.x || (A.x === B.x && A.z < B.z)).map(B => [A.x, A.z, B.x, B.z])) : [],
+    _probe: (x, z) => { const rc = new T.Raycaster(new T.Vector3(x, 40, z), new T.Vector3(0, -1, 0)); rc.camera = camera; rc.layers.enableAll(); const h = rc.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && !(h.object.material && (h.object.material.transparent || h.object.material.colorWrite === false))); if (!h) return null; const o = h.object; let c = null; if (o.geometry.attributes.color && h.face) { const ca = o.geometry.attributes.color; c = [ca.getX(h.face.a), ca.getY(h.face.a), ca.getZ(h.face.a)].map(v => Math.round(v * 255)); } else if (o.material && o.material.color) c = o.material.color.getHexString(); const ch = []; let q = o; while (q && ch.length < 4) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 50) : "")); q = q.parent; } return { y: +h.point.y.toFixed(3), c, chain: ch.join("<") }; },
     // 除錯：畫面上某一點打到什麼（px, py 是 -1～1）
     _pick: (px, py) => { const rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(px, py), camera); rc.layers.enableAll(); return rc.intersectObjects(scene.children, true).filter(h => h.object.type !== "Points").slice(0, 5).map(h => { const o = h.object; o.geometry.computeBoundingBox(); const ch = []; let q = o; while (q) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 60) : "")); q = q.parent; } return { p: h.point.toArray().map(v => +v.toFixed(2)), geo: o.geometry.type, size: o.geometry.boundingBox.getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)), chain: ch.join(" < ") }; }); } };
 })();
