@@ -387,8 +387,88 @@
     g.computeBoundingSphere();
     return (treeGeo[key] = g);
   }
+  /* ═════════ v3.37 共用物件庫 ═════════
+   * 樹、長椅、路燈、垃圾桶、消防栓、腳踏車……全鎮都用跟鐘塔廣場同一套模型（voxroom 的 vfurn，10 公分一格），
+   * 每種（型別＋參數＋顏色）只算一次「露在外面的面」，再依位置、轉向合併進各街區的一塊網格。 */
+  const LIBG = {};
+  let libMat = null;
+  function libTemplate(type, o, c) {
+    const key = type + "|" + JSON.stringify(o) + "|" + c;
+    if (LIBG[key]) return LIBG[key];
+    const VR = N.voxRoom._k, Gd = new VR.Grid(), B = VR.placer(Gd, 0, 0, 0, []);
+    try {
+      if (type === "crystalpost") {   // 水晶路燈的燈柱（水晶本身由 buildCrystals 畫）：鑄鐵底座、細柱、頂上四支托架
+        const ir = 0x2E3238, irL = 0x3E434C;
+        B(0.4, 0.1, 0.4, ir, 0, 0, 0); B(0.3, 0.2, 0.3, irL, 0, 0.1, 0); B(0.1, 2.9, 0.1, ir, 0, 0.3, 0); B(0.2, 0.1, 0.2, irL, 0, 1.2, 0);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { B(0.1, 0.1, 0.1, ir, dx * 0.1, 3.0, dz * 0.1); B(0.1, 0.2, 0.1, ir, dx * 0.2, 3.1, dz * 0.2); }
+      } else VR.vfurn(type, Object.assign({}, o), B, c || 0x8E6A45, { clash: [] });
+    } catch (e) { console.warn("lib", type, e); }
+    const S = N.voxRoom.V / 1.6, A = [[], [], []], G2 = [[], []], col = new T.Color();
+    const F = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (const v of Gd.m.values()) {
+      if (v.c == null || v.y < 0) continue;
+      const { x, y, z } = v, glow = v.f & VR.F_GLOW;
+      let empty = 0;
+      if (!glow) { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) if ((dx || dy || dz) && !Gd.has(x + dx, y + dy, z + dz)) empty++; }
+      col.setHex(v.c); if (!glow) col.multiplyScalar(Math.max(0.6, Math.min(1.04, 0.55 + empty * 0.05)) * (0.985 + VR.hashI(x, y, z) * 0.03));
+      for (const n of F) {
+        const [a, b, e] = n;
+        if (b < 0 && y === 0) continue;
+        if (Gd.has(x + a, y + b, z + e)) continue;
+        const u = a ? 1 : b ? 2 : 0, w = a ? 2 : b ? 0 : 1, sg = a + b + e, ctr = [x + 0.5, y + 0.5, z + 0.5], q = [];
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = ctr.slice(); for (let d = 0; d < 3; d++) p[d] += n[d] / 2; p[u] += su / 2; p[w] += sv / 2; q.push(p); }
+        for (const t of sg > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+          const P = q[t];
+          if (glow) { G2[0].push(P[0] * S, P[1] * S, P[2] * S); G2[1].push(a, b, e); }
+          else { A[0].push(P[0] * S, P[1] * S, P[2] * S); A[1].push(a, b, e); A[2].push(col.r, col.g, col.b); }
+        }
+      }
+    }
+    return (LIBG[key] = { p: new Float32Array(A[0]), n: new Float32Array(A[1]), c: new Float32Array(A[2]), gp: new Float32Array(G2[0]), gn: new Float32Array(G2[1]) });
+  }
+  // list：[type, o, c, x, y, z, rot]（單位，相對 g）；合併成 g 底下的一塊實心網格＋一塊發光網格
+  function libMerge(list, g) {
+    if (!list || !list.length || !N.voxRoom || !N.voxRoom._k) return;
+    const ts = list.map(it => libTemplate(it[0], it[1], it[2]));
+    let nS = 0, nG = 0; ts.forEach(t => { nS += t.p.length; nG += t.gp.length; });
+    const P = new Float32Array(nS), Nn = new Float32Array(nS), C = new Float32Array(nS), GP = new Float32Array(nG), GN = new Float32Array(nG);
+    let oS = 0, oG = 0;
+    list.forEach((it, i) => {
+      const t = ts[i], x0 = it[3], y0 = it[4], z0 = it[5], q = ((Math.round((it[6] || 0) / 90) % 4) + 4) % 4;
+      const tr = (src, dst, off, nor) => {
+        for (let k = 0; k < src.length; k += 3) {
+          const x = src[k], y = src[k + 1], z = src[k + 2];
+          const rx = q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, rz = q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x;
+          dst[off + k] = rx + (nor ? 0 : x0); dst[off + k + 1] = y + (nor ? 0 : y0); dst[off + k + 2] = rz + (nor ? 0 : z0);
+        }
+      };
+      tr(t.p, P, oS, false); tr(t.n, Nn, oS, true); C.set(t.c, oS); oS += t.p.length;
+      tr(t.gp, GP, oG, false); tr(t.gn, GN, oG, true); oG += t.gp.length;
+    });
+    if (!libMat) libMat = new T.MeshLambertMaterial({ vertexColors: true });
+    if (nS) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(P, 3)); geo.setAttribute("normal", new T.BufferAttribute(Nn, 3)); geo.setAttribute("color", new T.BufferAttribute(C, 3)); geo.computeBoundingSphere();
+      const m = new T.Mesh(geo, libMat); m.castShadow = m.receiveShadow = true; m.userData.noVox = true; m.userData.lib = true; g.add(m); }
+    if (nG) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(GP, 3)); geo.setAttribute("normal", new T.BufferAttribute(GN, 3)); geo.computeBoundingSphere();
+      const m = new T.Mesh(geo, lampMat); m.userData.noVox = true; m.userData.lib = true; g.add(m); }
+  }
+  function vtProps(r, g) { if (r && r.props && r.props.length) libMerge(r.props, g); }
+  // 直接放在 root 上的（海邊、外圍的樹、濱海步道的路燈和長椅）：先收集，最後按 32 單位一塊合併（遠的整塊不畫）
+  const LIBON = () => !!(N.voxTown && N.voxTown.lib);
+  let ROOTP = [];
+  const faceQ = (fx, fz) => [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([a, b], q) => [a * fx + b * fz, q]).sort((p, q) => q[0] - p[0])[0][1] * 90;
+  function flushRootProps() {
+    const tiles = new Map();
+    for (const it of ROOTP) { const k = Math.floor(it[3] / 32) + "," + Math.floor(it[5] / 32); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(it); }
+    for (const L of tiles.values()) { const g = new T.Group(); root.add(g); libMerge(L, g); }
+    ROOTP = [];
+  }
   function tree(g, x, z, s, hue) {
     s = s || 1;
+    if (LIBON()) {
+      const it = ["tree", { kind: hue === "pine" ? "conifer" : "broad", s: Math.round(s * 0.8 * 8) / 8, seed: Math.floor(hs2(x, z) * 23) + 1 }, 0, x, 0, z, Math.floor(hs2(z, x) * 4) * 90];
+      if (g === root) ROOTP.push(it); else libMerge([it], g);
+      return;
+    }
     const pine = hue === "pine", kind = pine ? "pine" : "round", c = pine ? 0x4F7A55 : (hue || 0x6E9E5A);
     const tw = Math.max(0.125, Math.round(0.26 * s / 0.125) * 0.125), th = (pine ? 0.7 : 1.15) * s;
     const tr = new T.Mesh(boxesGeo([[tw, th, tw, 0, th / 2, 0]]), mat(0x7A5A3E)); tr.position.set(x, 0, z); tr.castShadow = true; g.add(tr);
@@ -605,7 +685,7 @@
           r.lamps.forEach(([x, z, c]) => lampSpots.push([p0.x + x, p0.z + z, c]));
         } else {
           const r = N.voxTown.lot(T, l, Object.assign({}, info, { type: "street" }));
-          const vg = new T.Group(); vg.position.y = VOXY; r.meshes.forEach(m => vg.add(m)); g.add(vg);
+          const vg = new T.Group(); vg.position.y = VOXY; r.meshes.forEach(m => vg.add(m)); vtProps(r, vg); g.add(vg);
           r.lamps.forEach(([x, z]) => lampSpots.push([p0.x + x, p0.z + z]));
         }
         // 夜市平台（13×7 公尺）沿著大道擺：平台的長邊順著街
@@ -626,7 +706,7 @@
         h = 16;   // 鐘塔在 buildPlaza 蓋
       } else {
       const r = N.voxTown.lot(T, l, info);
-      const vg = new T.Group(); vg.position.y = VOXY; r.meshes.forEach(m => vg.add(m)); g.add(vg);
+      const vg = new T.Group(); vg.position.y = VOXY; r.meshes.forEach(m => vg.add(m)); vtProps(r, vg); g.add(vg);
       r.lamps.forEach(([x, z]) => lampSpots.push([p.x + x, p.z + z]));
       h = Math.max(2.5, r.top + 0.3);
       }
@@ -1404,7 +1484,8 @@
   // 分段蓋，每段之間讓畫面喘口氣，載入頁的進度條才會動
   const breathe = (onP, p, label) => { if (onP) onP(p, label); return new Promise(r => setTimeout(r, 0)); };
   async function build(onP) {
-    if (N.voxTown) { N.voxTown.matHook = m => grainify(m); N.voxTown.fine = HQ() && !MQ(); }
+    if (N.voxTown) { N.voxTown.matHook = m => grainify(m); N.voxTown.fine = HQ() && !MQ(); N.voxTown.lib = HQ() && !MQ() && !!(N.voxRoom && N.voxRoom._k); }
+    if (N.voxCity) N.voxCity.propHook = HQ() && !MQ() && N.voxRoom && N.voxRoom._k ? (list, g) => libMerge(list, g) : null;
     PLATS = []; NPCFIX = [];
     await breathe(onP, 0.04, "整理街道……");
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
@@ -1488,7 +1569,7 @@
           continue;
         }
         const r = N.voxTown.filler(T, { kind: hh % 2 ? "cottage" : "garden", reg, seed: hh, wall: pal.wall[hh % pal.wall.length], roof: pal.roof[(hh >> 3) % pal.roof.length], winMat, lampMat });
-        const g = new T.Group(); g.position.set(p.x, VOXY, p.z); r.meshes.forEach(m => g.add(m)); root.add(g);
+        const g = new T.Group(); g.position.set(p.x, VOXY, p.z); r.meshes.forEach(m => g.add(m)); vtProps(r, g); root.add(g);
         r.lamps.forEach(([x, z]) => lampSpots.push([p.x + x, p.z + z]));
       }
     }
@@ -1499,7 +1580,7 @@
       if (c.kind === "plaza") { buildPlaza(c); continue; }
       if (c.kind === "lake") {
         // 地下湖那一格：岩丘和洞口由地點自己蓋，這裡只補四周的人行道（手機也要，不然洞口前面沒有路）
-        if (N.voxTown) { const sw = N.voxTown.block(T, 14.6, 21.6, { reg: "oldtown", seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: false }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); root.add(g); sw.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); }
+        if (N.voxTown) { const sw = N.voxTown.block(T, 14.6, 21.6, { reg: "oldtown", seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: false }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); vtProps(sw, g); root.add(g); sw.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); }
         continue;
       }
       if (MQ() && c.r > 0.5) continue;   // 手機：外圈交給霧和山
@@ -1510,7 +1591,7 @@
         const reg = c.key.replace(/\d+$/, ""), regP = c.key === "outer1" ? "pero" : c.key === "outer2" ? "other" : reg, hh = hashStr("o" + c.i + "," + c.j);
         const sw = N.voxTown.block(T, 14.6, 21.6, { reg: regP, seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: HQ() });
         const r = c.kind === "harbor" ? N.voxTown.harbor(T, 14.6, 21.6, { seed: hh, winMat, lampMat }) : N.voxTown.park(T, 14.6, 21.6, { kind: ["park", "garden", "park", "plaza"][((c.i * 3 + c.j * 5) % 4 + 4) % 4], reg: regP, seed: hh, winMat, lampMat });
-        const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); r.meshes.forEach(m => g.add(m)); root.add(g);
+        const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); vtProps(sw, g); r.meshes.forEach(m => g.add(m)); vtProps(r, g); root.add(g);
         sw.lamps.concat(r.lamps).forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z]));
         (sw.crystals || []).forEach(([x, y, z]) => crystalSpots.push([c.x - 0.3 + x, VOXY + y, c.z - 0.3 + z, regP]));
         c.sub = c.kind === "harbor" ? "harbor" : ["park", "garden", "park", "plaza"][((c.i * 3 + c.j * 5) % 4 + 4) % 4];
@@ -1519,21 +1600,21 @@
       }
       if (c.kind === "near") {
         const reg = c.key.replace(/\d+$/, ""), regP = c.key === "outer1" ? "pero" : c.key === "outer2" ? "other" : reg;
-        if (N.voxTown) { const r = N.voxTown.block(T, 14.6, 21.6, { reg: regP, seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: HQ(), alley: alleyOf(c) }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); r.meshes.forEach(m => g.add(m)); root.add(g); r.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); (r.crystals || []).forEach(([x, y, z]) => crystalSpots.push([c.x - 0.3 + x, VOXY + y, c.z - 0.3 + z, regP])); }
+        if (N.voxTown) { const r = N.voxTown.block(T, 14.6, 21.6, { reg: regP, seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: HQ(), alley: alleyOf(c) }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); r.meshes.forEach(m => g.add(m)); vtProps(r, g); root.add(g); r.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); (r.crystals || []).forEach(([x, y, z]) => crystalSpots.push([c.x - 0.3 + x, VOXY + y, c.z - 0.3 + z, regP])); }
         if (HQ() && N.voxCity.block) {
           // 高畫質：四面朝外的街區、中間圍中庭，房子跟主建築同一套蓋法（手機：離中心遠一點的用省略版）
           const r = N.voxCity.block(T, { key: c.key, seed: hashStr(c.i + "," + c.j), lite: MQ(), yard: true, alley: alleyOf(c) }); r.group.position.set(c.x, VOXY, c.z); root.add(r.group);
           r.lamps.forEach(([lx, lz, lc]) => lampSpots.push([c.x + lx, c.z + lz, lc]));
         } else for (let slot = 0; slot < 6; slot++) {
           const x = c.x + 3.5 + (slot % 2) * 7, z = c.z + 3.5 + Math.floor(slot / 2) * 7, hh = hashStr(c.i + "," + c.j + "," + slot);
-          if (N.voxTown) { const pal = PAL[regP] || PAL.central; const r = N.voxTown.filler(T, { kind: hh % 3 ? "cottage" : "garden", reg: regP, seed: hh, wall: pal.wall[hh % pal.wall.length], roof: pal.roof[(hh >> 3) % pal.roof.length], winMat, lampMat }); const g = new T.Group(); g.position.set(x, VOXY, z); r.meshes.forEach(m => g.add(m)); root.add(g); }
+          if (N.voxTown) { const pal = PAL[regP] || PAL.central; const r = N.voxTown.filler(T, { kind: hh % 3 ? "cottage" : "garden", reg: regP, seed: hh, wall: pal.wall[hh % pal.wall.length], roof: pal.roof[(hh >> 3) % pal.roof.length], winMat, lampMat }); const g = new T.Group(); g.position.set(x, VOXY, z); r.meshes.forEach(m => g.add(m)); vtProps(r, g); root.add(g); }
         }
       } else if (N.voxCity) {
         // 遠處：高畫質用同一套房子的省略版，一般畫質維持簡化方塊
         const r = HQ() && N.voxCity.block ? N.voxCity.block(T, { key: c.key, seed: hashStr(c.i + ":" + c.j), lite: true, tex: true }) : N.voxCity.farBlock(T, { key: c.key, seed: hashStr(c.i + ":" + c.j) });
         r.group.position.set(c.x, VOXY, c.z); root.add(r.group);
         // 外圈也要有人行道（島變小之後走得到，第一人稱看得到）
-        if (N.voxTown) { const reg = c.key.replace(/\d+$/, ""), regP = c.key === "outer1" ? "pero" : c.key === "outer2" ? "other" : reg; const sw = N.voxTown.block(T, 14.6, 21.6, { reg: regP, seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: false }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); root.add(g); sw.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); }
+        if (N.voxTown) { const reg = c.key.replace(/\d+$/, ""), regP = c.key === "outer1" ? "pero" : c.key === "outer2" ? "other" : reg; const sw = N.voxTown.block(T, 14.6, 21.6, { reg: regP, seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: false, far: true }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); vtProps(sw, g); root.add(g); sw.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); }
       }
       if (++ci % (HQ() ? 1 : 3) === 0) await breathe(onP, 0.82 + 0.08 * ci / GRID.cells.length, "往外蓋……");
     }
@@ -1589,6 +1670,7 @@
     GM.dyn1 = root.children.length;
     root.children.slice(nStatic).forEach(o => o.traverse(m => { m.castShadow = false; }));
     clouds.forEach(c => c.traverse(m => { m.castShadow = false; }));
+    if (ROOTP.length) flushRootProps();
     blockify(root);
     buildGroundMap();
     try { buildNPCs(); } catch (e) { console.warn("NPC", e); }
@@ -1692,7 +1774,7 @@
       const [bx, bz] = BLOCK[k], reg = k === "outer1" ? "pero" : k === "outer2" ? "other" : k.replace(/\d+$/, "");
       const r = N.voxTown.block(T, 14.6, 21.6, { reg, seed: bx * 7 + bz, winMat, lampMat, crystal: HQ() });
       (r.crystals || []).forEach(([x, y, z]) => crystalSpots.push([bx - 0.3 + x, VOXY + y, bz - 0.3 + z, reg]));
-      const g = new T.Group(); g.position.set(bx - 0.3, VOXY, bz - 0.3); r.meshes.forEach(m => g.add(m)); root.add(g);
+      const g = new T.Group(); g.position.set(bx - 0.3, VOXY, bz - 0.3); r.meshes.forEach(m => g.add(m)); vtProps(r, g); root.add(g);
       r.lamps.forEach(([x, z]) => lampSpots.push([bx - 0.3 + x, bz - 0.3 + z]));
     }
     /* ── 每個地點的招牌細節 ── */
@@ -2232,14 +2314,18 @@
       lampAcc += L;
       if (lampAcc > 9) {
         lampAcc = 0; const lx = mx + nx * (PW - 0.6), lz = mz + nz * (PW - 0.6), gas = mx < -40;
+        if (LIBON()) ROOTP.push(["streetlamp", {}, 0, lx, 0, lz, 0]); else {
         B.box(0.36, 0.12, 0.36, lx, 0.06, lz, ry, 0x2E3238); B.box(0.1, 2.7, 0.1, lx, 0.18, lz, ry, gas ? 0x2E2A26 : 0x3A3E46);
         B.box(0.5, 0.06, 0.08, lx - nx * 0.18, 2.75, lz - nz * 0.18, ry + Math.PI / 2, 0x3A3E46);
         const bulb = new T.Mesh(new T.BoxGeometry(0.24, 0.3, 0.24), lampMat); bulb.position.set(lx - nx * 0.38, 2.52, lz - nz * 0.38); bulb.userData.noVox = true; root.add(bulb);
         B.box(0.32, 0.07, 0.32, lx - nx * 0.38, 2.83, lz - nz * 0.38, ry, 0x2E3238);
+        }
         lampSpots.push([lx - nx * 0.5, lz - nz * 0.5, 0xFFC878]);
       }
       // 步道上偶爾一張長椅（面海）或花箱
-      if (!dock && hs2(mx * 7, mz) < 0.06) { const bx2 = mx + nx * 2.2, bz2 = mz + nz * 2.2; B.box(1.2, 0.07, 0.42, bx2, 0.44, bz2, ry + Math.PI / 2, 0x9A6A40); B.box(1.2, 0.34, 0.07, bx2 + nx * 0.2, 0.5, bz2 + nz * 0.2, ry + Math.PI / 2, 0x9A6A40); for (const s of [-0.5, 0.5]) B.box(0.07, 0.38, 0.36, bx2 + dz / L * s, 0.06, bz2 - dx / L * s, ry, 0x2E3238); }
+      if (!dock && hs2(mx * 7, mz) < 0.06 && LIBON()) ROOTP.push(["bench2", { len: 1.6 }, 0x6B5A4A, mx + nx * 2.2, 0, mz + nz * 2.2, faceQ(-nx, -nz)]);
+      else if (!dock && hs2(mx * 7, mz) < 0.06) { const bx2 = mx + nx * 2.2, bz2 = mz + nz * 2.2; B.box(1.2, 0.07, 0.42, bx2, 0.44, bz2, ry + Math.PI / 2, 0x9A6A40); B.box(1.2, 0.34, 0.07, bx2 + nx * 0.2, 0.5, bz2 + nz * 0.2, ry + Math.PI / 2, 0x9A6A40); for (const s of [-0.5, 0.5]) B.box(0.07, 0.38, 0.36, bx2 + dz / L * s, 0.06, bz2 - dx / L * s, ry, 0x2E3238); }
+      else if (!dock && hs2(mz * 5, mx) < 0.05 && LIBON()) ROOTP.push(["planter", { len: 1.2 }, 0x8A6A4A, mx + nx * 3.4, 0, mz + nz * 3.4, faceQ(-nx, -nz)]);
       else if (!dock && hs2(mz * 5, mx) < 0.05) { const fx = mx + nx * 3.4, fz = mz + nz * 3.4; B.box(1.1, 0.4, 0.5, fx, 0.06, fz, ry + Math.PI / 2, 0xA8907A); for (let q = 0; q < 4; q++) B.box(0.2, 0.2, 0.2, fx + (dz / L) * (-0.36 + q * 0.24), 0.46, fz - (dx / L) * (-0.36 + q * 0.24), ry, [0xF07A9A, 0xF4D35E, 0x6A9E50, 0xC88EE8][q]); }
     }
     // 步道和馬路之間：草地＋行道樹（岸線往外凸的地方比較寬）
@@ -3786,7 +3872,7 @@
     RM.walls = [];
     const WN = { L: [-1, 0], R: [1, 0], B: [0, -1], F: [0, 1] };
     for (const k in vr.meshes.walls || {}) {
-      const w = vr.meshes.walls[k]; w.meshes.forEach(m => g.add(m));
+      const w = vr.meshes.walls[k]; w.meshes.forEach(m => g.add(m)); vtProps(w, g);
       RM.walls.push({ side: k, n: WN[k], meshes: w.meshes, winMat: w.winMat, op: 1 });
     }
     RM.occ = vr.occ;

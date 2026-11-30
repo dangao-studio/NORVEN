@@ -15,7 +15,14 @@
   /* ───── 體素格（每次建一個地點時重設） ───── */
   let G, GW, GL;                      // 一般、窗戶玻璃、燈
   const key = (x, y, z) => ((x + 256) * 512 + y) * 1024 + (z + 256);
-  function reset() { G = new Map(); GW = new Map(); GL = new Map(); }
+  function reset() { G = new Map(); GW = new Map(); GL = new Map(); PL = N.voxTown && N.voxTown.lib ? [] : null; }
+  /* v3.37 共用物件庫：電腦版的樹、長椅、路燈、垃圾桶……不在這裡用 0.125 的格子堆，
+   * 而是記下「放什麼、放哪裡、轉幾度」，由 town3d 用跟鐘塔廣場同一套 10 公分的模型（voxroom）擺上去。
+   * 座標：這裡的格子（中心點）；rot：0／90／180／270 */
+  let PL = null;
+  const P = (type, o, c, x, z, rot) => { PL.push([type, o || {}, c || 0, x, z, rot || 0]); return true; };
+  const gy = (x, z) => { const fx = Math.floor(x), fz = Math.floor(z); for (let y = 3; y >= 0; y--) if (G.has(key(fx, y, fz))) return y + 1; return 0; };
+  const propsOut = () => (PL || []).map(([t, o, c, x, z, r]) => [t, o, c, x * V, gy(x, z) * V, z * V, r]);
   function set(x, y, z, c) {
     if (y < 0) return; const k = key(x, y, z);
     GW.delete(k); GL.delete(k);
@@ -76,20 +83,24 @@
 
   /* ───── 小物件 ───── */
   function tree(x, z, h, r, tone) {
+    if (PL) return P("tree", { kind: tone && tone[0] === 0xF2B5C9 ? "cherry" : "broad", s: Math.max(0.6, h / 23.5), seed: Math.floor(hash(x, h, z) * 97) + 1 }, 0, x + 1, z + 1, Math.floor(hash(z, x, 3) * 4) * 90);
     box(x, 1, z, x + 2, h, z + 2, C.trunk);
     const L = (a, b, c) => { const A = Math.floor(a / 3), B = Math.floor(b / 3), Q = Math.floor(c / 3); return hash(A, B, Q) < 0.08 ? 0xB8C860 : pick(tone || C.leaf, A, B, Q); };
     blob(x + 1, h, z + 1, r, r * 0.9, r, L);
     blob(x + 1 + r * 0.5, h - r * 0.3, z + 1 + r * 0.2, r * 0.6, r * 0.55, r * 0.6, L);
   }
   function pine(x, z, h) {
+    if (PL) return P("tree", { kind: "conifer", s: Math.max(0.6, (h * 0.2 - 0.8) / 3.6), seed: Math.floor(hash(x, h, z) * 97) + 1 }, 0, x + 1, z + 1, 0);
     box(x, 1, z, x + 2, 5, z + 2, C.trunk);
     for (let y = 4; y < h; y += 2) { const r = Math.max(1.2, 3.4 * Math.sin(Math.PI * (y - 2) / (h - 1))); blob(x + 1, y, z + 1, r, 1.2, r, (a, b) => pick(C.pine, 0, b >> 2, 0), 0.1); }
   }
   function bush(x, z, r, flowers) {
+    if (PL) return P("bush", { k: Math.max(0.7, Math.min(1.4, 2.6 / r)), seed: Math.floor(hash(x, 7, z) * 97) + 1 }, 0, x, z, Math.floor(hash(x, z, 5) * 4) * 90);
     blob(x, r * 0.7, z, r + 0.5, r * 0.8 + 0.5, r + 0.5, (a, b, c) => flowers && hash(a, b, c) < 0.14 ? pick(FLW, a, b + 3, c) : pick(C.leaf, a >> 2, b >> 2, c >> 2));
   }
-  function hedge(x0, z0, x1, z1, h) { box(x0, 1, z0, x1, h, z1, (a, b, c) => pick([0x4E7A2E, 0x5A8634, 0x456E28], a >> 1, b >> 1, c >> 1)); }
+  function hedge(x0, z0, x1, z1, h) { if (PL) { const ax = x1 - x0 >= z1 - z0; return P("hedge", { len: Math.round((ax ? x1 - x0 : z1 - z0) * 2) / 10, h: Math.round(h * 2) / 10, seed: x0 + z0 }, 0, (x0 + x1) / 2, (z0 + z1) / 2, ax ? 0 : 90); } box(x0, 1, z0, x1, h, z1, (a, b, c) => pick([0x4E7A2E, 0x5A8634, 0x456E28], a >> 1, b >> 1, c >> 1)); }
   function flowerbed(x0, z0, x1, z1) {
+    if (PL) { for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) set(x, 0, z, 0x5A4030); return P("flowerbed", { w: Math.round((x1 - x0) * 2) / 10, d: Math.round((z1 - z0) * 2) / 10 }, 0, (x0 + x1) / 2, (z0 + z1) / 2, 0); }
     box(x0, 1, z0, x1, 2, z1, (a, b, c) => (a === x0 || a === x1 - 1 || c === z0 || c === z1 - 1) ? C.stoneD : 0x5A8634);
     for (let x = x0 + 1; x < x1 - 1; x++) for (let z = z0 + 1; z < z1 - 1; z++) if (hash(x, 9, z) < 0.35) set(x, 2, z, pick(FLW, x, 3, z));
   }
@@ -101,10 +112,12 @@
     }
   }
   function pot(x, z) {
+    if (PL) return P("pots", { seed: x + z }, 0, x + 1, z + 1, 0);
     box(x, 1, z, x + 2, 3, z + 2, 0xB8683E);
     blob(x + 1, 4, z + 1, 1.6, 1.4, 1.6, (a, b, c) => hash(a, b, c) < 0.3 ? pick(FLW, a, b, c) : 0x5A8634, 0);
   }
   function lampPost(x, z, gas, lamps) {
+    if (PL) { P("streetlamp", {}, 0, x + 0.5, z + 0.5, 0); if (lamps) lamps.push([x + 0.5, z + 0.5]); return; }
     box(x, 1, z, x + 1, 22, z + 1, gas ? 0x2E2A26 : C.iron); box(x - 1, 1, z - 1, x + 2, 2, z + 2, C.iron);
     for (let a = x - 1; a < x + 2; a++) for (let c = z - 1; c < z + 2; c++) for (let b = 22; b < 25; b++) light(a, b, c);
     box(x - 1, 25, z - 1, x + 2, 26, z + 2, gas ? 0x2E2A26 : C.iron);
@@ -112,15 +125,16 @@
     if (lamps) lamps.push([x + 0.5, z + 0.5]);
   }
   function bench(x, z, ax) {
+    if (PL) return P("bench2", { len: 1.6 }, 0x6B5A4A, ax ? x + 4.5 : x + 0.5, ax ? z + 0.5 : z + 4.5, (ax ? 0 : 90) + (hash(x, z, 11) < 0.5 ? 180 : 0));
     for (let i = 0; i < 9; i++) {
       const X = ax ? x + i : x, Z = ax ? z : z + i;
       set(X, 3, Z, C.wood); set(ax ? X : X + 1, 3, ax ? Z + 1 : Z, C.wood); set(ax ? X : X - 1, 4, ax ? Z - 1 : Z, C.woodD); set(ax ? X : X - 1, 5, ax ? Z - 1 : Z, C.wood);
       if (i === 0 || i === 8) { set(X, 1, Z, C.iron); set(X, 2, Z, C.iron); }
     }
   }
-  function crates(x, z) { box(x, 1, z, x + 4, 5, z + 4, C.wood); box(x + 1, 5, z, x + 4, 8, z + 3, C.woodD); box(x + 4, 1, z + 1, x + 7, 4, z + 4, C.wood); }
-  function bikes(x, z) { for (let i = 0; i < 3; i++) { const bx = x + i * 3; box(bx, 1, z, bx + 1, 4, z + 5, C.iron); set(bx, 4, z + 1, [0x3A6E9A, 0xC8402A, 0xE8B83A][i]); } }
-  function mailbox(x, z) { box(x, 1, z, x + 2, 7, z + 2, 0xC8402A); box(x - 1, 7, z, x + 3, 8, z + 2, 0xA8301E); }
+  function crates(x, z) { if (PL) return P("crates", { seed: x * 3 + z }, 0, x + 3, z + 2, 0); box(x, 1, z, x + 4, 5, z + 4, C.wood); box(x + 1, 5, z, x + 4, 8, z + 3, C.woodD); box(x + 4, 1, z + 1, x + 7, 4, z + 4, C.wood); }
+  function bikes(x, z) { if (PL) { for (let i = 0; i < 3; i++) P("bike", { seed: i + x }, 0, x + i * 3 + 0.5, z + 2.5, 90); return; } for (let i = 0; i < 3; i++) { const bx = x + i * 3; box(bx, 1, z, bx + 1, 4, z + 5, C.iron); set(bx, 4, z + 1, [0x3A6E9A, 0xC8402A, 0xE8B83A][i]); } }
+  function mailbox(x, z) { if (PL) return P("mailbox", { c: 0xC8402A }, 0, x + 1, z + 1, 0); box(x, 1, z, x + 2, 7, z + 2, 0xC8402A); box(x - 1, 7, z, x + 3, 8, z + 2, 0xA8301E); }
   function gears(x, y, z) {
     const ring = (cx, cy, r) => { for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2; set(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), z, a % 3 ? 0xB8903A : 0x9A7428); } };
     ring(x, y, 3); ring(x + 5, y + 3, 2);
@@ -498,11 +512,11 @@
     const lamps = [];
     const top = design(l, info, lamps);
     landmark(l.id, lamps);
-    return { meshes: meshes(info), top: top * V, lamps: lamps.map(([x, z]) => [x * V, z * V]), tris: 0 };
+    return { meshes: meshes(info), props: propsOut(), top: top * V, lamps: lamps.map(([x, z]) => [x * V, z * V]), tris: 0 };
   }
   // 一個街區四周的人行道（墊高、方磚、路緣）、路燈、行道樹
   function block(three, w, d, info) {
-    T = three; reset();
+    T = three; reset(); if (info.far) PL = null;
     const lamps = [], W = Math.round(w / V), D = Math.round(d / V), S = 14;   // 人行道 14 格（1.75 單位）：靠路緣那條放路燈、行道樹、街道家具，靠房子那邊留給人走
     const gas = info.reg === "oldtown";
     for (let x = -S; x < W + S; x++) for (let z = -S; z < D + S; z++) {
@@ -526,6 +540,7 @@
       if (i % 2 === 0) {
         // 高畫質：一半的路燈換成水晶燈（金屬底座＋托架，水晶本身由 town3d 另外畫，會發光、慢慢轉）
         if (info.crystal && i % 4 === 0) {
+          if (PL) { P("crystalpost", {}, 0, x + 0.5, z + 0.5, 0); crystals.push([x + 0.5, 19, z + 0.5]); lamps.push([x + 0.5, z + 0.5]); return; }
           box(x, 1, z, x + 1, 16, z + 1, C.iron); box(x - 1, 1, z - 1, x + 2, 3, z + 2, C.iron);
           for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { set(x + dx, 16, z + dz, C.iron); set(x + dx * 2, 17, z + dz * 2, C.iron); set(x + dx * 2, 18, z + dz * 2, C.iron); }
           crystals.push([x + 0.5, 21, z + 0.5]); lamps.push([x + 0.5, z + 0.5]);
@@ -544,6 +559,22 @@
       const r = hash(x, k, info.seed | 0), kind = Math.floor(hash(k, x + z, 77) * 16);
       if (r > 0.6) return;
       const X = (a, b) => ax ? x + a : x + b, Z = (a, b) => ax ? z + b : z + a;   // a：沿著街、b：往路緣
+      if (PL && kind !== 6) {   // 物件庫：沿街方向 ax 時轉 0 度，否則 90 度
+        const ro = ax ? 0 : 90, cx = X(1, 1), cz = Z(1, 1);
+        if (kind === 0) bench(ax ? x - 4 : x, ax ? z : z - 4, ax);
+        else if (kind === 1) { for (let q = 0; q < 2; q++) P("bike", { seed: x + q }, 0, X(q * 4, 1.5), Z(q * 4, 1.5), ro + 90); }
+        else if (kind === 2) P("mailbox", { c: 0xC8402A }, 0, cx, cz, ro);
+        else if (kind === 3 || kind === 15) P("trash", { c: [0x3E6A54, 0x3A6ABA, 0x5A5E66][Math.floor(hash(x, z, 4) * 3)] }, 0, cx, cz, ro);
+        else if (kind === 4 || kind === 10) P("planter", { len: 1.2 }, 0x8A6A4A, X(3, 1), Z(3, 1), ro);
+        else if (kind === 5 || kind === 11) P("mailbox", { c: [0x3A6ABA, 0xE8B83A, 0x5A9A6A][Math.floor(hash(x, z, 9) * 3)] }, 0, cx, cz, ro);
+        else if (kind === 8) P("signpost", {}, 0, cx, cz, ro);
+        else if (kind === 9) P("bike", { seed: x }, 0, X(1, 1.5), Z(1, 1.5), ro + 90);
+        else if (kind === 12) P("menuboard", {}, 0, cx, cz, ro);
+        else if (kind === 13) { P("bush", { k: 1.5, seed: x }, 0, X(1, 1), Z(1, 1), 0); P("bush", { k: 1.5, seed: z }, 0, X(4, 1), Z(4, 1), 0); }
+        else if (kind === 14) P("crates", { seed: x + z }, 0, X(2, 1.5), Z(2, 1.5), ro);
+        else for (let q = 0; q < 3; q++) P("bollard", {}, 0, X(q * 3, 0) + 0.5, Z(q * 3, 0) + 0.5, 0);
+        return;
+      }
       if (kind === 0) bench(ax ? x - 4 : x, ax ? z : z - 4, ax);
       else if (kind === 1) { for (let q = 0; q < 3; q++) { box(X(q * 3, 0), 2, Z(q * 3, 0), X(q * 3, 0) + 1, 5, Z(q * 3, 0) + 1, C.iron); set(X(q * 3, 1), 4, Z(q * 3, 1), [0x3A6E9A, 0xC8402A, 0xE8B83A][q]); set(X(q * 3, 2), 3, Z(q * 3, 2), 0x1E1E22); } }
       else if (kind === 2) mailbox(x, z);
@@ -573,10 +604,10 @@
       if (!lane(z + 11) && !(info.alley === "e" && alleyZ(z + 11))) furn(W + S - 4, z + 11, false, 4);
     }
     // 四個角：路口的短石柱
-    for (const [cx, cz] of [[-S + 2, -S + 2], [W + S - 4, -S + 2], [-S + 2, D + S - 4], [W + S - 4, D + S - 4]]) for (const [dx, dz] of [[0, 0], [3, 0], [0, 3]]) box(cx + (cx < 0 ? dx : -dx), 2, cz + (cz < 0 ? dz : -dz), cx + (cx < 0 ? dx : -dx) + 1, 5, cz + (cz < 0 ? dz : -dz) + 1, C.stoneD);
+    for (const [cx, cz] of [[-S + 2, -S + 2], [W + S - 4, -S + 2], [-S + 2, D + S - 4], [W + S - 4, D + S - 4]]) for (const [dx, dz] of [[0, 0], [3, 0], [0, 3]]) if (PL) P("bollard", { c: 0x9E937F }, 0, cx + (cx < 0 ? dx : -dx) + 0.5, cz + (cz < 0 ? dz : -dz) + 0.5, 0); else box(cx + (cx < 0 ? dx : -dx), 2, cz + (cz < 0 ? dz : -dz), cx + (cx < 0 ? dx : -dx) + 1, 5, cz + (cz < 0 ? dz : -dz) + 1, C.stoneD);
     // 消防栓、垃圾桶
-    for (let k = 0; k < 4; k++) { const x = 4 + Math.floor(hash(k, info.seed, 1) * (W - 8)); box(x, 2, D + S - 4, x + 2, 6, D + S - 2, k % 2 ? 0xD8402A : 0x5A7E6A); }
-    return { meshes: meshes(info), lamps: lamps.map(([x, z]) => [x * V, z * V]), crystals: crystals.map(([x, y, z]) => [x * V, y * V, z * V]) };
+    for (let k = 0; k < 4; k++) { const x = 4 + Math.floor(hash(k, info.seed, 1) * (W - 8)); if (PL) P(k % 2 ? "hydrant" : "trash", {}, 0, x + 1, D + S - 3, 180); else box(x, 2, D + S - 4, x + 2, 6, D + S - 2, k % 2 ? 0xD8402A : 0x5A7E6A); }
+    return { meshes: meshes(info), props: propsOut(), lamps: lamps.map(([x, z]) => [x * V, z * V]), crystals: crystals.map(([x, y, z]) => [x * V, y * V, z * V]) };
   }
   /* v3.34 行道樹：每個區有自己的幾種樹，樹高、樹冠大小不一；樹穴有鐵格柵、花圈或矮護欄 */
   const TREE_KIND = { central: ["round", "round", "cherry", "tall"], academy: ["round", "birch", "tall", "cherry"], oldtown: ["maple", "round", "maple", "pine"], outer: ["round", "tall", "pine", "round"], pero: ["cherry", "round", "cherry", "tall"], other: ["round", "pine", "birch", "round"] };
@@ -588,6 +619,11 @@
     else if (pit === 1) { box(x - 2, 2, z - 2, x + 3, 3, z + 3, (a, b, c) => (a === x - 2 || a === x + 2 || c === z - 2 || c === z + 2) ? C.curb : C.soil); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [-1, 0]]) if (hash(x + dx, sd, z + dz) < 0.7) set(x + dx + (dx > 0 ? 1 : 0), 3, z + dz + (dz > 0 ? 1 : 0), pick(FLW, x + dx, sd, z + dz)); }   // 小花
     else { box(x - 2, 2, z - 2, x + 3, 3, z + 3, (a, b, c) => (a === x - 2 || a === x + 2 || c === z - 2 || c === z + 2) ? C.curb : 0x5A8634); for (const [a, c] of [[x - 2, z - 2], [x + 2, z - 2], [x - 2, z + 2], [x + 2, z + 2]]) box(a, 3, c, a + 1, 6, c + 1, C.iron); }   // 草＋矮護欄
     const L = tone => (a, b, c) => pick(tone, Math.floor(a / 3), Math.floor(b / 3), Math.floor(c / 3));
+    if (PL) {   // 行道樹：比公園的樹小一號（約 3～3.8 公尺）
+      const kk = { round: "broad", tall: "broad", cherry: "cherry", maple: "maple", birch: "birch", pine: "conifer" }[kind] || "broad";
+      P("tree", { kind: kk, s: kk === "conifer" ? 0.62 + h * 0.01 : (kind === "tall" ? 0.6 : 0.62) + (h - 15) * 0.03, seed: (sd % 89) + 1 }, 0, x + 0.5, z + 0.5, Math.floor(hash(sd, 2, x) * 4) * 90);
+      return;
+    }
     if (kind === "pine") {
       box(x, 3, z, x + 1, 8, z + 1, C.trunk);
       for (let y = 7; y < h + 6; y += 2) { const r = Math.max(1.2, 3.6 * (1 - (y - 7) / (h - 1))); blob(x + 0.5, y, z + 0.5, r, 1.2, r, (a, b) => pick(C.pine, 0, b >> 2, 0), 0.1); }
@@ -623,7 +659,7 @@
       flowerbed(-14, -4, -6, 4); flowerbed(8, -12, 18, -6); bench(6, 14, true); hedge(-25, 20, -6, 23, 4); hedge(6, 20, 25, 23, 4);
       bush(-10, 18, 2.6, true); lampPost(4, -6, info.reg === "oldtown", lamps);
     }
-    return { meshes: meshes(info), lamps: lamps.map(([x, z]) => [x * V, z * V]) };
+    return { meshes: meshes(info), props: propsOut(), lamps: lamps.map(([x, z]) => [x * V, z * V]) };
   }
   /* 城邊沒蓋房子的格子：公園、廣場、社區菜園（info.kind），四周的人行道另外由 block() 蓋 */
   function park(three, w, d, info) {
@@ -682,7 +718,7 @@
       for (const z of [50, 120]) lampPost(path(z) - 6, z, gas, lamps);
       flowerbed(4, 66, 22, 76); flowerbed(W - 22, 140, W - 4, 150); bush(W - 8, 58, 2.6, true); bush(8, 150, 2.4, true);
     }
-    return { meshes: meshes(info), lamps: lamps.map(([x, z]) => [x * V, z * V]) };
+    return { meshes: meshes(info), props: propsOut(), lamps: lamps.map(([x, z]) => [x * V, z * V]) };
   }
   /* 港邊的格子：倉庫、貨櫃、木箱、漁網架（靠海那邊是街，再過去才是碼頭步道） */
   function harbor(three, w, d, info) {
@@ -736,7 +772,7 @@
     crates(20, 72); crates(70, 76);
     for (let i = 0; i < 2; i++) { const x = 52 + i * 18; box(x, 1, 74, x + 1, 14, 75, C.wood); box(x + 12, 1, 74, x + 13, 14, 75, C.wood); for (let a = x; a <= x + 12; a++) for (let y = 7; y < 14; y++) if ((a + y) % 2) set(a, y, 74, 0x8A9A7A); }
     lampPost(W - 14, 30, true, lamps); lampPost(W - 14, D - 30, true, lamps);
-    return { meshes: meshes(info), lamps: lamps.map(([x, z]) => [x * V, z * V]) };
+    return { meshes: meshes(info), props: propsOut(), lamps: lamps.map(([x, z]) => [x * V, z * V]) };
   }
   N.voxTown = { lot, block, filler, park, harbor, V };
 })();

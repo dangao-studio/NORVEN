@@ -1351,11 +1351,14 @@
       }
     };
     const LEAF = [[0x5E9A4E, 0x6AA858, 0x4E8A40], [0x7AB05E, 0x8CBA62, 0x6AA050], [0xE89AB0, 0xF2B8C8, 0xD8829C]];   // 綠、淺綠、櫻花
+    // v3.37 共用物件庫：樹、灌木、長椅換成全鎮同一套模型（座標：公尺 → 小鎮單位）
+    const PH = N.voxCity.propHook, PLs = [], U = 1 / UNIT, at = (a, b) => [(x0 + (a + 0.5) * V) * U, (0.12 + V) * U, (z0 + (b + 0.5) * V) * U];
     const qx = [px >> 1, px + (px >> 1)], qz = [pz >> 1, pz + (pz >> 1)];
     let k = 0;
     for (const a of qx) for (const b of qz) {
       const h = H(seed, k++, 33);
-      if (h < 0.55) tree(a - 1, b - 1, 18 + Math.floor(h * 10), LEAF[Math.floor(H(seed, k, 34) * (h < 0.12 ? 3 : 2))]);
+      if (PH && h < 0.55) { const [X, Y, Z] = at(a, b); PLs.push(["tree", { kind: h < 0.12 ? "cherry" : "broad", s: 0.85 + h * 0.4, seed: (seed + k) % 89 + 1 }, 0, X, Y, Z, (k % 4) * 90]); }
+      else if (h < 0.55) tree(a - 1, b - 1, 18 + Math.floor(h * 10), LEAF[Math.floor(H(seed, k, 34) * (h < 0.12 ? 3 : 2))]);
       else if (h < 0.8) {   // 花圃
         for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
           const edge = Math.max(Math.abs(x), Math.abs(z)) === 6;
@@ -1363,6 +1366,7 @@
           if (!edge && (x + z) % 2 === 0) G.set(a + x, 2, b + z, [0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8, 0xF4A040][Math.floor(H(x, z, seed + k) * 5)], 0);
           else if (!edge) G.set(a + x, 2, b + z, 0x4E8A44, 0);
         }
+      } else if (PH) { let [X, Y, Z] = at(a, b); PLs.push(["bush", { seed: k + seed % 50 }, 0, X, Y, Z, 0]); [X, Y, Z] = at(a, b + 6.5); PLs.push(["bench2", { len: 1.4 }, 0x6B5A4A, X, Y, Z, 180]);
       } else {   // 灌木＋長椅
         for (let x = -4; x <= 4; x++) for (let y = 1; y < 6; y++) for (let z = -3; z <= 3; z++) if ((x / 4.5) ** 2 + ((y - 2) / 3.5) ** 2 + (z / 3.5) ** 2 < 1) G.set(a + x, y, b + z, H(x, y, z) < 0.5 ? 0x4E8A40 : 0x5E9A4E, 0);
         for (let x = -6; x <= 6; x++) { G.set(a + x, 4, b + 6, 0x8A6A4A, 0); G.set(a + x, 4, b + 7, 0x8A6A4A, 0); G.set(a + x, 6, b + 8, 0x7A5A3A, 0); }
@@ -1374,6 +1378,7 @@
     for (let y = 2; y < 7; y++) G.set(px, y, pz, 0xB8B0A2, 0); G.set(px, 7, pz, 0x8AD8F0, F_GLOW);
     const ms = toMeshes(T, G); G.clear();
     ms.forEach(m => { m.position.set(x0, 0.12, z0); g.add(m); });   // 墊高一點，不然會被街區的地坪蓋住
+    if (PH && PLs.length) { const sub = new T.Group(); sub.scale.setScalar(UNIT); g.add(sub); PH(PLs, sub); }
   }
 
   /* 巷口：石板路從人行道通到中庭，街邊一座門樓（舊城是紅柱瓦簷、其他是磚拱），頂上掛燈籠和小招牌，巷子裡拉一串燈 */
