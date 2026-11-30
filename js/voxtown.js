@@ -40,11 +40,12 @@
   // 圓滾滾的一團，用 2×2×2 的方塊堆（樹冠、灌木）
   function blob(cx, cy, cz, rx, ry, rz, fn, rough) {
     rough = rough == null ? 0.12 : rough;
-    for (let x = Math.floor((cx - rx - 2) / 2) * 2; x <= cx + rx + 2; x += 2)
-      for (let y = Math.max(0, Math.floor((cy - ry - 2) / 2) * 2); y <= cy + ry + 2; y += 2)
-        for (let z = Math.floor((cz - rz - 2) / 2) * 2; z <= cz + rz + 2; z += 2) {
-          const d = ((x + 1 - cx) / rx) ** 2 + ((y + 1 - cy) / ry) ** 2 + ((z + 1 - cz) / rz) ** 2;
-          if (d < 1 - rough * hash(x, y, z) * 0.9) { const c = fn(x, y, z); box(x, y, z, x + 2, y + 2, z + 2, c); }
+    const S = N.voxTown && N.voxTown.fine ? 1 : 2;   // v3.36 電腦版：樹冠、灌木改用 1 格（跟建築一樣細），手機維持 2 格
+    for (let x = Math.floor((cx - rx - 2) / S) * S; x <= cx + rx + 2; x += S)
+      for (let y = Math.max(0, Math.floor((cy - ry - 2) / S) * S); y <= cy + ry + 2; y += S)
+        for (let z = Math.floor((cz - rz - 2) / S) * S; z <= cz + rz + 2; z += S) {
+          const o = S / 2, d = ((x + o - cx) / rx) ** 2 + ((y + o - cy) / ry) ** 2 + ((z + o - cz) / rz) ** 2;
+          if (d < 1 - rough * hash(x >> 1, y >> 1, z >> 1) * 0.9) { const c = fn(x, y, z); box(x, y, z, x + S, y + S, z + S, c); }
         }
   }
 
@@ -481,7 +482,7 @@
   }
   let colorMat = null;
   function meshes(info) {
-    if (!colorMat) colorMat = new T.MeshLambertMaterial({ vertexColors: true });
+    if (!colorMat) { colorMat = new T.MeshLambertMaterial({ vertexColors: true }); if (N.voxTown.matHook) N.voxTown.matHook(colorMat); }
     const out = [];
     const g0 = mesh(G, true); if (g0) { const m = new T.Mesh(g0, colorMat); m.castShadow = m.receiveShadow = true; out.push(m); }
     const g1 = mesh(GW, false); if (g1) { const m = new T.Mesh(g1, info.winMat); m.receiveShadow = true; out.push(m); }
@@ -687,12 +688,31 @@
   function harbor(three, w, d, info) {
     T = three; reset();
     const W = Math.round(w / V), D = Math.round(d / V), lamps = [], k = Math.abs(info.seed | 0) % 100000;
-    box(0, 0, 0, W, 1, D, (x, y, z) => (((x >> 3) + (z >> 3)) % 2 ? 0xA8A090 : 0x9C9484));
+    // v3.36 碼頭地面：50 公分的水泥板（板縫、深淺、油漬、偶爾一塊補過），加黃色的作業線
+    box(0, 0, 0, W, 1, D, (x, y, z) => {
+      if (x % 4 === 0 || z % 4 === 0) return 0x8E887E;
+      const t = hash(x >> 2, 23, z >> 2), f = hash(x, 29, z);
+      let c = t < 0.3 ? 0xA8A296 : t < 0.65 ? 0xB2AC9F : t < 0.9 ? 0x9E988C : 0xBCB6A8;
+      if (hash(x >> 3, 31, z >> 3) < 0.12 && f < 0.5) c = mixC(c, 0x3A3A3E, 0.22);
+      if (f > 0.93) c = mixC(c, 0x000000, 0.08); else if (f < 0.05) c = mixC(c, 0xFFFFFF, 0.08);
+      if (x === W - 22 || x === W - 21) return (z >> 2) % 2 ? 0xE8C040 : c;
+      return c;
+    });
     // 倉庫：紅磚、拱形大門朝街（西邊）、山牆屋頂
     const WALL = [[0xB4583E, 0x9A4834], [0x8A9A8A, 0x7A8A7A], [0xC8B898, 0xB8A888]];
     const ware = (z0, len, ci) => {
       const x0 = 8, x1 = W - 26, h = 34, wc = WALL[ci % WALL.length];
-      shell(x0, 1, z0, x1, h, z0 + len, (x, y, z) => y % 5 === 0 ? wc[1] : ((x + z) >> 1) % 7 ? wc[0] : wc[1]);
+      // v3.36 牆面：紅磚（錯縫磚、灰縫）／浪板（直向凹凸、接縫）／洗石子（斑），都有勒腳、壁柱、簷口
+      const kind = ci % WALL.length;
+      shell(x0, 1, z0, x1, h, z0 + len, (x, y, z) => {
+        const a = (x === x0 || x === x1 - 1) ? z : x;
+        if (y <= 2) return y === 2 ? 0x8A8478 : 0x6E6A60;
+        if (y >= h - 2) return y === h - 1 ? mixC(wc[1], 0x000000, 0.25) : 0xD8D0C0;
+        if ((a - z0) % 12 < 2 && kind !== 1) return mixC(wc[1], 0x000000, 0.1);
+        if (kind === 0) { if (y % 3 === 0) return mixC(wc[1], 0x2A2420, 0.35); const br = Math.floor((a + ((y / 3 | 0) % 2) * 2) / 4), t = hash(br, y / 3 | 0, 7); return t < 0.3 ? wc[1] : t > 0.85 ? mixC(wc[0], 0xFFFFFF, 0.1) : wc[0]; }
+        if (kind === 1) { if (y % 12 === 0) return mixC(wc[1], 0x000000, 0.15); const rib = a % 3 === 0 ? mixC(wc[0], 0xFFFFFF, 0.1) : a % 3 === 2 ? wc[1] : wc[0]; return hash(a >> 3, y >> 2, 3) < 0.1 ? mixC(rib, 0x8A5A3A, 0.25) : rib; }
+        const t = hash(a >> 2, y >> 2, 5); return t < 0.3 ? wc[1] : t > 0.8 ? mixC(wc[0], 0xFFFFFF, 0.08) : wc[0];
+      });
       for (let z = z0; z < z0 + len; z++) for (let i = 0; i <= (x1 - x0) / 2 + 1; i++) { const y = h + Math.min(i, (x1 - x0) / 2 + 1 - i) * 0.7; set(x0 - 1 + i, Math.round(y), z, z % 4 ? 0x5A6068 : 0x4A5058); set(x1 - i, Math.round(y), z, z % 4 ? 0x5A6068 : 0x4A5058); }
       for (let z = z0; z < z0 + len; z++) for (let y = h; y < h + (x1 - x0) * 0.35; y++) { const half = (y - h) / 0.7; if (x0 + half < x1 - half) { set(Math.round(x0 + half), y, z0, wc[0]); set(Math.round(x0 + half), y, z0 + len - 1, wc[0]); } }
       // 大門（朝 -x：街）＋門上的號碼燈
@@ -700,7 +720,13 @@
       for (let z = dz; z < dz + 14; z++) for (let y = 1; y < 22; y++) { const arch = y > 18 && Math.abs(z - dz - 6.5) > 7 - (22 - y) * 1.6; if (!arch) set(x0, y, z, (z - dz) % 3 === 0 ? 0x4A3020 : 0x6A4A30); }
       for (let z = dz - 1; z <= dz + 14; z++) set(x0 - 1, 22, z, C.white);
       set(x0 - 1, 25, dz + 6, 0xF4E8C0); light(x0 - 1, 26, dz + 6); light(x0 - 1, 26, dz + 7); lamps.push([x0 - 2, dz + 7]);
-      for (let z = z0 + 4; z < z0 + len - 4; z += 9) if (Math.abs(z - dz - 7) > 10) for (let y = 24; y < 30; y++) for (let q = 0; q < 4; q++) glass(x0, y, z + q);
+      for (let z = z0 + 4; z < z0 + len - 6; z += 7) if (Math.abs(z - dz - 7) > 10) {
+        for (let y = 23; y < 31; y++) for (let q = -1; q < 5; q++) { const fr = y === 23 || y === 30 || q === -1 || q === 4; if (fr) set(x0 - 1, y, z + q, 0x4A4E54); else if (q === 2 || y === 27) set(x0, y, z + q, 0x4A4E54); else glass(x0, y, z + q); }
+        for (let q = -1; q < 5; q++) set(x0 - 2, 23, z + q, 0xD8D0C0);   // 窗台
+      }
+      // 側牆上的小窗、落水管
+      for (let x = x0 + 6; x < x1 - 6; x += 10) { for (let y = 24; y < 29; y++) for (let q = 0; q < 3; q++) { glass(x + q, y, z0); glass(x + q, y, z0 + len - 1); } }
+      for (const zz of [z0 + 1, z0 + len - 2]) for (let y = 1; y < h; y++) set(x0 - 1, y, zz, y % 8 === 0 ? 0x3A3E44 : 0x5A5E66);
     };
     ware(6, 70, k); ware(D - 80, 74, k + 1);
     // 中間：貨櫃堆、木箱、漁網架

@@ -346,11 +346,54 @@
       const m = new T.Mesh(geo, winMat); m.position.set(x, y, z0 + d / 2 + 0.01); g.add(m);
     }
   }
+  /* v3.36 樹：樹冠改成 0.125 一格的小方塊（只畫露在外面的面），每格自己的葉色，跟人行道的行道樹、建築的格子一樣細。
+   * 同樣大小、同樣顏色的樹共用一份幾何。 */
+  const treeGeo = {};
+  function crownGeo(kind, s, hue) {
+    const sb = Math.round(s * 4) / 4, key = kind + "|" + sb + "|" + hue;
+    if (treeGeo[key]) return treeGeo[key];
+    const C = 0.125, cells = new Map(), K = (i, j, k) => (i + 64) * 16384 + (j + 64) * 128 + (k + 64);
+    const base = new T.Color(hue), hsl = {}; base.getHSL(hsl);
+    const put = (i, j, k) => cells.set(K(i, j, k), [i, j, k]);
+    if (kind === "pine") {
+      const H = Math.round(1.9 * sb / C), y0 = Math.round(0.55 * sb / C);
+      for (let j = 0; j < H; j++) { const t = j / H, layer = (j % 3) / 3, R = (0.72 * sb / C) * (1 - t) * (0.75 + 0.25 * (1 - layer)) + 0.6;
+        for (let i = -Math.ceil(R); i <= Math.ceil(R); i++) for (let k = -Math.ceil(R); k <= Math.ceil(R); k++) if (i * i + k * k <= R * R) put(i, y0 + j, k); }
+    } else {
+      const R = 0.78 * sb / C, cy = Math.round(1.5 * sb / C);
+      const lobes = [[0, 0, 0, 1], [0.45, -0.25, 0.2, 0.62], [-0.4, -0.2, -0.3, 0.6], [0.1, 0.35, -0.2, 0.55]];
+      for (const [ox, oy, oz, rr] of lobes) { const r = R * rr, cx = ox * R, cyy = cy + oy * R, cz = oz * R;
+        for (let i = Math.floor(cx - r); i <= cx + r; i++) for (let j = Math.floor(cyy - r); j <= cyy + r; j++) for (let k = Math.floor(cz - r); k <= cz + r; k++) {
+          const d = ((i + 0.5 - cx) / r) ** 2 + ((j + 0.5 - cyy) / (r * 0.88)) ** 2 + ((k + 0.5 - cz) / r) ** 2;
+          if (d < 1 - hs2(i * 1.3 + j, k * 0.7 + sb) * 0.18) put(i, j, k); } }
+    }
+    const pos = [], nor = [], col = [], c = new T.Color();
+    const F = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (const [i, j, k] of cells.values()) {
+      const h = hs2(Math.floor(i / 2) * 1.7 + Math.floor(j / 2), Math.floor(k / 2) * 2.3), h2 = hs2(i * 3.1 + j, k * 1.9 + 7);
+      c.setHSL(hsl.h + (h - 0.5) * 0.03, Math.min(1, hsl.s * 1.25 + 0.04), hsl.l * (0.8 + h * 0.3) * (0.96 + h2 * 0.08) * (0.86 + 0.14 * Math.min(1, (j * C) / (2 * sb))));
+      for (const [a, b, e] of F) {
+        if (cells.has(K(i + a, j + b, k + e))) continue;
+        const ax = a ? 0 : b ? 0 : 2, n = [a, b, e], u = a ? 1 : b ? 2 : 0, v = a ? 2 : b ? 0 : 1, sg = a + b + e;
+        const ctr = [(i + 0.5) * C, (j + 0.5) * C, (k + 0.5) * C], q = [];
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = ctr.slice(); for (let d = 0; d < 3; d++) p[d] += n[d] * C / 2; p[u] += su * C / 2; p[v] += sv * C / 2; q.push(p); }
+        const idx = sg > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+        const shade = b > 0 ? 1 : b < 0 ? 0.7 : 0.9;
+        for (const t of idx) { pos.push(...q[t]); nor.push(...n); col.push(c.r * shade, c.g * shade, c.b * shade); }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    g.computeBoundingSphere();
+    return (treeGeo[key] = g);
+  }
   function tree(g, x, z, s, hue) {
     s = s || 1;
-    add(g, new T.CylinderGeometry(0.12 * s, 0.16 * s, 0.9 * s, 6), mat(0x7A5A3E), x, 0.45 * s, z);
-    const top = hue === "pine" ? new T.ConeGeometry(0.7 * s, 1.7 * s, 7) : new T.IcosahedronGeometry(0.75 * s, 0);
-    add(g, top, mat(hue === "pine" ? 0x4F7A55 : (hue || 0x6E9E5A)), x, (hue === "pine" ? 1.6 : 1.5) * s, z);
+    const pine = hue === "pine", kind = pine ? "pine" : "round", c = pine ? 0x4F7A55 : (hue || 0x6E9E5A);
+    const tw = Math.max(0.125, Math.round(0.26 * s / 0.125) * 0.125), th = (pine ? 0.7 : 1.15) * s;
+    const tr = new T.Mesh(boxesGeo([[tw, th, tw, 0, th / 2, 0]]), mat(0x7A5A3E)); tr.position.set(x, 0, z); tr.castShadow = true; g.add(tr);
+    const cr = new T.Mesh(crownGeo(kind, s, c), coastMat()); cr.position.set(x, 0, z); cr.rotation.y = Math.floor(hs2(x, z) * 4) * Math.PI / 2;
+    cr.castShadow = true; cr.receiveShadow = true; cr.userData.noVox = true; g.add(cr);
   }
   function lamp(g, x, z) {
     add(g, new T.CylinderGeometry(0.06, 0.08, 2.2, 6), mat(0x3B3F4A), x, 1.1, z, false);
@@ -1361,6 +1404,7 @@
   // 分段蓋，每段之間讓畫面喘口氣，載入頁的進度條才會動
   const breathe = (onP, p, label) => { if (onP) onP(p, label); return new Promise(r => setTimeout(r, 0)); };
   async function build(onP) {
+    if (N.voxTown) { N.voxTown.matHook = m => grainify(m); N.voxTown.fine = HQ() && !MQ(); }
     PLATS = []; NPCFIX = [];
     await breathe(onP, 0.04, "整理街道……");
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
@@ -1566,8 +1610,7 @@
 
     /* ── 小物件 ── */
     const KIT = {
-      tree(x, z, s, c) { s = s || 1; const g = G(x, z); box(g, 0.18 * s, 1.1 * s, 0.18 * s, M(0x7A4E32), 0, SH, 0);
-        for (const [dx, dy, dz, r] of [[0, 1.6, 0, 0.75], [0.4, 1.35, 0.15, 0.5], [-0.35, 1.45, -0.15, 0.55]]) add(g, new T.IcosahedronGeometry(r * s, 0), mat(c || 0x7AAE5A), dx * s, SH + dy * s, dz * s); },
+      tree(x, z, s, c) { const g = G(x, z), t = new T.Group(); t.position.y = SH; g.add(t); tree(t, 0, 0, (s || 1) * 1.05, c || 0x7AAE5A); },
       bush(x, z, c, s) { const m = add(R0, new T.IcosahedronGeometry(0.38 * (s || 1), 0), mat(c || 0x6A9E50), x, SH + 0.25, z); m.scale.y = 0.75; },
       flowers(x, z, ry) { const g = G(x, z, ry); box(g, 1.1, 0.35, 0.45, M(0xA8907A), 0, SH, 0); for (let i = 0; i < 5; i++) add(g, new T.IcosahedronGeometry(0.15, 0), mat([0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8, 0xF4A060][i]), -0.42 + i * 0.21, SH + 0.45, 0); },
       bench(x, z, ry) { const g = G(x, z, ry); box(g, 1.2, 0.07, 0.4, M(0x9A6A40), 0, SH + 0.38, 0); box(g, 1.2, 0.35, 0.07, M(0x9A6A40), 0, SH + 0.45, -0.2); for (const dx of [-0.5, 0.5]) box(g, 0.07, 0.38, 0.35, M(0x2E3238), dx, SH, 0); },
@@ -2074,8 +2117,36 @@
       }
     };
   }
+  /* v3.36 統一細節：所有「一面一個顏色」的東西（馬路、海岸、高架橋、人行道、公園……）
+   * 在畫面上加一層跟建築一樣 10 公分（0.0625 單位）一格的明暗：每格自己跳一點、四格一塊再跳一點。
+   * 只改著色器，不加三角形；遠處一個像素蓋很多格時自動淡掉，不會閃。 */
+  function grainify(m, amp) {
+    if (!m || m.userData.grain) return m;
+    m.userData.grain = true; amp = amp || 1;
+    m.extensions = Object.assign(m.extensions || {}, { derivatives: true });
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrWP;\nvarying vec3 vGrN;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvGrWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGrN = normalize(mat3(modelMatrix) * objectNormal);");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrWP;\nvarying vec3 vGrN;\nfloat grH(vec3 c) { return fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          {
+            vec3 gn = normalize(vGrN), an = abs(gn);
+            vec3 q = (vGrWP - gn * 0.01) * 16.0;
+            vec3 cl = floor(q);
+            if (an.x > 0.6) cl.x = 0.0; else if (an.y > 0.6) cl.y = 0.0; else cl.z = 0.0;
+            vec3 fw = fwidth(q); float fm = an.x > 0.6 ? max(fw.y, fw.z) : (an.y > 0.6 ? max(fw.x, fw.z) : max(fw.x, fw.y));
+            float fade = 1.0 - smoothstep(0.35, 1.1, fm);
+            float h1 = grH(cl), h2 = grH(floor(cl / 4.0) + 7.0);
+            diffuseColor.rgb *= 1.0 + ((h1 - 0.5) * 0.11 + (h2 - 0.5) * 0.07) * fade * ${amp.toFixed(2)};
+          }`);
+    };
+    m.needsUpdate = true;
+    return m;
+  }
   let _coastMat = null;
-  const coastMat = () => _coastMat || (_coastMat = new T.MeshLambertMaterial({ vertexColors: true }));
+  const coastMat = () => _coastMat || (_coastMat = grainify(new T.MeshLambertMaterial({ vertexColors: true })));
   const COAST = { sea: null, foam: null, beam: null, beamGlow: null, boats: [], lights: [] };
   const hs2 = (a, b) => { const v = Math.sin(a * 91.7 + b * 47.3) * 24634.6345; return v - Math.floor(v); };
   function buildCoast() {
@@ -2089,7 +2160,7 @@
     const seaM = new T.MeshPhongMaterial({ color: 0x2E6E8E, emissive: 0x0E2A3A, specular: 0x2A4050, shininess: 18 });
     const sea = new T.Mesh(new T.ShapeGeometry(seaSh), seaM); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.42; sea.userData.noVox = true; sea.receiveShadow = true; root.add(sea); COAST.sea = sea;
     const bed = new T.Mesh(new T.PlaneGeometry(1800, 1800), new T.MeshBasicMaterial({ color: 0x173A4A })); bed.rotation.x = -Math.PI / 2; bed.position.set(0, -1.6, 0); bed.userData.noVox = true; root.add(bed);
-    const land = new T.Mesh(new T.ShapeGeometry(landSh), mat(0x62883F)); land.rotation.x = -Math.PI / 2; land.receiveShadow = true; land.userData.noVox = true; root.add(land);
+    const land = new T.Mesh(new T.ShapeGeometry(landSh), grainify(mat(0x62883F).clone())); land.rotation.x = -Math.PI / 2; land.receiveShadow = true; land.userData.noVox = true; root.add(land);
     // ── 馬路：每個街區往外 ROADE 的長方形聯集起來就是整片路網 ──
     // 先把所有長方形的邊切成格子（座標壓縮），算出哪些格子是路，再一列一列合併成不重疊的路面；
     // 路的外緣（格子旁邊不是路）才鋪石頭路緣，所以不會有路緣跑到別條路中間、也不會有路面疊在一起。
@@ -2199,27 +2270,26 @@
       };
       /* 草地的格紋（v3.34.4）：跟廣場地磚、人行道磚一樣用一格一格的顏色（0.25 單位一格），不是貼圖，所以多遠看都清楚；
        * 大塊深淺（16 格）＋中塊乾黃（8 格）＋每格跳動＋偶爾一格乾草色。同一列同色的格子併成一塊。 */
-      { const G = 0.25, TONE = [0x6A9248, 0x78A052, 0x86AC5C];
+      { const G = 0.125, TONE = [0x6A9248, 0x78A052, 0x86AC5C];   // v3.36：0.125 一格（跟人行道一樣），草地仍是兩格一色
         const vn = (x, z, s2, sd) => { const gx = Math.floor(x / s2), gz = Math.floor(z / s2), fx = x / s2 - gx, fz = z / s2 - gz, a = hs2(gx + sd, gz), b = hs2(gx + 1 + sd, gz), c = hs2(gx + sd, gz + 1), d = hs2(gx + 1 + sd, gz + 1), ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz); return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz; };
         const mixh = (a, b, k) => { const r = (a >> 16) & 255, g = (a >> 8) & 255, bl = a & 255; return (Math.round(r + (((b >> 16) & 255) - r) * k) << 16) | (Math.round(g + (((b >> 8) & 255) - g) * k) << 8) | Math.round(bl + ((b & 255) - bl) * k); };
         const colAt = (i, j) => { const n = vn(i, j, 16, 3), m = vn(i, j, 8, 7), h = hs2(i * 1.37, j * 2.11); let c = TONE[n < 0.38 ? 0 : n < 0.68 ? 1 : 2];
           if (m < 0.2) c = mixh(c, 0xA0A058, 0.45); return h < 0.28 ? mixh(c, 0, 0.14) : h > 0.8 ? mixh(c, 0xFFFFFF, 0.12) : h > 0.75 ? mixh(c, 0xC8B868, 0.35) : c; };
         // 步道方磚：3×2 格一塊、錯縫，每塊四種色調、磚縫深，偶爾一塊青苔或換過的磚（跟鐘塔廣場同樣的強度）
-        const promAt = (i, j) => { const row = Math.floor(j / 2), off = row % 2 ? 1 : 0;
-          if (j % 2 === 0 || (i + off) % 3 === 0) return 0xA89C86;
-          const t = hs2(Math.floor((i + off) / 3) * 1.3, row * 2.7);
-          return t < 0.04 ? 0x9AA078 : t > 0.97 ? 0xB89A78 : t < 0.3 ? 0xC4B8A0 : t < 0.6 ? 0xCFC3AC : t < 0.85 ? 0xD8CCB6 : 0xBEB29A; };
-        const colOf = (zn, i, j) => zn === 1 ? promAt(i, j) : zn === 2 ? ((i + j) % 4 === 0 ? 0x988C78 : 0xA89C88) : colAt(i, j);
+        // v3.36 步道：跟人行道同一種錯縫小石板（2 格×1 排）、同一組色調
+        const promAt = (i, j) => { const off = ((j % 2) + 2) % 2, t = hs2(Math.floor((i + off) / 2) * 1.3, j * 2.7);
+          return t > 0.985 ? 0xB89A78 : t < 0.03 ? 0x9AA078 : t < 0.25 ? 0xB4AC9C : t < 0.5 ? 0xC8C0B0 : t < 0.72 ? 0xD4CCBC : t < 0.9 ? 0xA8A090 : 0x948C80; };
+        const colOf = (zn, i, j) => zn === 1 ? promAt(i, j) : zn === 2 ? (hs2(Math.floor(i / 3), Math.floor(j / 3) + 5) < 0.3 ? 0x988C78 : 0xA89C88) : colAt(i >> 1, j >> 1);
         for (let cz = Math.floor(z0); cz < z1; cz++) for (let cx = Math.floor(x0); cx < x1; cx++) {
           // 先用 1×1 的大格判斷：整格都不是草就跳過；邊上的格子再一小格一小格看
           const c4 = [[cx + 0.5, cz + 0.5], [cx + 0.05, cz + 0.05], [cx + 0.95, cz + 0.05], [cx + 0.05, cz + 0.95], [cx + 0.95, cz + 0.95]];
           const zs = c4.map(([x, z]) => zone(x, z)), all = zs.every(v => v === zs[0]) ? zs[0] : -1;
           if (!zs.some(Boolean)) continue;
-          for (let q = 0; q < 4; q++) {
+          for (let q = 0; q < 8; q++) {
             const j = Math.round(cz / G) + q, z = j * G;
             let run = null;
             const flush = () => { if (run) { Bg.quad([run.a, z], [run.a, z + G], [run.b, z + G], [run.b, z], 0.003, run.c); run = null; } };
-            for (let p2 = 0; p2 < 4; p2++) {
+            for (let p2 = 0; p2 < 8; p2++) {
               const i = Math.round(cx / G) + p2, x = i * G;
               const zn = all >= 0 ? all : zone(x + G / 2, z + G / 2);
               if (!zn) { flush(); continue; }
