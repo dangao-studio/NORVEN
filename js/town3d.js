@@ -1484,8 +1484,8 @@
   // 分段蓋，每段之間讓畫面喘口氣，載入頁的進度條才會動
   const breathe = (onP, p, label) => { if (onP) onP(p, label); return new Promise(r => setTimeout(r, 0)); };
   async function build(onP) {
-    if (N.voxTown) { N.voxTown.matHook = m => grainify(m); N.voxTown.fine = HQ() && !MQ(); N.voxTown.lib = HQ() && !MQ() && !!(N.voxRoom && N.voxRoom._k); }
-    if (N.voxCity) N.voxCity.propHook = HQ() && !MQ() && N.voxRoom && N.voxRoom._k ? (list, g) => libMerge(list, g) : null;
+    if (N.voxTown) { N.voxTown.matHook = m => grainify(m); N.voxTown.fine = HQ() && !MQ(); N.voxTown.lib = HQ() && !!(N.voxRoom && N.voxRoom._k); }
+    if (N.voxCity) N.voxCity.propHook = HQ() && N.voxRoom && N.voxRoom._k ? (list, g) => libMerge(list, g) : null;
     PLATS = []; NPCFIX = [];
     await breathe(onP, 0.04, "整理街道……");
     renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });

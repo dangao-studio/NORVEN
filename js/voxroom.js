@@ -868,41 +868,39 @@
         B(0.3, 0.6, 0.3, 0xA8A498, 0, 0, 0); B(0.5, 0.1, 0.5, 0xA8A498, 0, 0.6, 0); B(0.3, 0.2, 0.3, 0xFFE6A8, 0, 0.7, 0, F_GLOW); B(0.5, 0.1, 0.5, 0xA8A498, 0, 0.9, 0); B.light(0, 0.8, 0, 0xFFB060, 0.5); break;
       case "streetlamp":
         B(0.1, 2.0, 0.1, 0x2E3238, 0, 0, 0); B(0.3, 0.1, 0.3, 0x2E3238, 0, 0, 0); B(0.3, 0.3, 0.3, 0xFFE6A8, 0, 2.0, 0, F_GLOW); B(0.4, 0.1, 0.4, 0x2E3238, 0, 2.3, 0); B.light(0, 2.0, 0, 0xFFB060, 0.6); break;
-      case "tree": {   // 樹（v3.30）：真實公尺（除以 o.k）。kind：broad 闊葉（預設）、conifer 針葉、birch 白樺、cherry 櫻花、maple 楓樹；沒指定就照 seed 混闊葉、針葉、白樺
+      case "tree": {   // 樹（v3.30；v3.37.1 簡化）：真實公尺（除以 o.k）。kind：broad 闊葉（預設）、conifer 針葉、birch 白樺、cherry 櫻花、maple 楓樹
+        // 全鎮共用同一套樹：樹冠用 20 公分一塊的實心方塊（不做鏤空外殼），面數少很多，看起來還是方塊樹
         const K = o.k || 1, S = v => Math.round(v / K * 1000) / 1000, sd = o.seed || 1, sc = o.s || 1;
-        const vx = (x, y, z, c) => B(S(0.1), S(0.1), S(0.1), c, S(x), S(y), S(z));
         const kind = o.kind || ["broad", "broad", "conifer", "broad", "birch", "broad", "broad", "conifer"][sd % 8];
         const LEAF = { broad: [0x4E8A3E, 0x5E9A48, 0x6EAA52, 0x7DB85C], conifer: [0x2E6A44, 0x3A7A4E, 0x46885A, 0x528E5E], birch: [0x7AA84E, 0x8AB85A, 0x9AC466, 0x6E9A44], cherry: [0xF2B5C9, 0xF8C8D8, 0xE8A0B8, 0xFFDDE8], maple: [0xD8642A, 0xE8823A, 0xC8502A, 0xF0A04A] }[kind] || o.leaf;
         const trunkC = kind === "birch" ? 0xE8E4DA : 0x6A4A30, th = (kind === "conifer" ? 1.0 : 2.0) * sc;
-        for (let y = 0; y < th + 0.6; y += 0.1) { const w = y < 0.2 ? 0.4 : 0.2 + (kind === "conifer" ? 0 : 0.1); B(S(w), S(0.1), S(w), kind === "birch" && hashI(Math.round(y * 10), 1, sd) < 0.25 ? 0x3A3A3A : (y < 0.2 ? mix(trunkC, 0x000000, 0.15) : trunkC), 0, S(y), 0); }
+        const lv = (x, y, z, c) => B(S(0.2), S(0.2), S(0.2), c, S(x), S(y), S(z));
+        B(S(0.4), S(0.2), S(0.4), mix(trunkC, 0x000000, 0.15), 0, 0, 0);
+        B(S(0.2), S(th + 0.4), S(0.2), trunkC, 0, S(0.2), 0, 0, kind === "birch" ? ((i, j) => hashI(j, 1, sd) < 0.25 ? 0x3A3A3A : trunkC) : null);
         if (kind === "conifer") {   // 一層一層的圓錐
           const H = 3.6 * sc;
-          for (let y = 0.8; y < 0.8 + H; y += 0.1) {
-            const t = (y - 0.8) / H, layer = ((y - 0.8) / 0.7) % 1, r = (1.3 * (1 - t) + 0.15) * (0.75 + 0.25 * (1 - layer)) * sc, m = Math.ceil(r / 0.1);
-            for (let i = -m; i <= m; i++) for (let k = -m; k <= m; k++) { const d = Math.hypot(i, k) * 0.1; if (d > r || d < r - 0.25) continue; const h = hashI(i * 7 + k, Math.round(y * 10), sd); vx(i * 0.1, y, k * 0.1, LEAF[(layer > 0.7 ? 0 : t > 0.6 ? 3 : 1) + (h < 0.3 ? 1 : 0) & 3]); }
+          for (let y = 0.8; y < 0.8 + H; y += 0.2) {
+            const t = (y - 0.8) / H, layer = ((y - 0.8) / 0.6) % 1, r = (1.3 * (1 - t) + 0.2) * (0.78 + 0.22 * (1 - layer)) * sc, m = Math.ceil(r / 0.2);
+            for (let i = -m; i <= m; i++) for (let k = -m; k <= m; k++) { if (Math.hypot(i, k) * 0.2 > r) continue; const h = hashI(i * 7 + k, Math.round(y * 5), sd); lv(i * 0.2, y, k * 0.2, LEAF[((layer > 0.66 ? 0 : t > 0.6 ? 3 : 1) + (h < 0.3 ? 1 : 0)) & 3]); }
           }
-          vx(0, 0.8 + H, 0, LEAF[3]);
+          lv(0, 0.8 + H, 0, LEAF[3]);
           break;
         }
-        // 闊葉：幾個大小不一的球疊成一團，表面凹凸，上亮下暗；枝幹從樹幹分出去
+        // 闊葉：幾個大小不一的球疊成一團（實心），上亮下暗、一叢一叢深淺
         const cy = th + 1.1 * sc, rot = hashI(sd, 1, 2) * 6.28, cs = Math.cos(rot), sn = Math.sin(rot);
         const blobs = [[0, cy, 0, 1.05], [0.85, cy - 0.3, 0.3, 0.75], [-0.8, cy - 0.15, -0.35, 0.8], [0.15, cy + 0.75, -0.15, 0.7], [-0.35, cy - 0.35, 0.8, 0.65], [0.45, cy + 0.25, -0.75, 0.65]]
           .map(([x, y, z, r], bi) => [(x * cs - z * sn) * sc, y, (x * sn + z * cs) * sc, r * sc * (0.85 + 0.3 * hashI(bi, 7, sd))]);
-        for (const [bx, , bz] of blobs.slice(1, 3)) for (let t = 0; t < 1; t += 0.12) vx(bx * t, th + t * 0.8, bz * t, trunkC);
-        const lo = cy - 1.3 * sc, hi = cy + 1.6 * sc, mR = Math.ceil(1.9 * sc / 0.1);
-        for (let i = -mR; i <= mR; i++) for (let k = -mR; k <= mR; k++) for (let y = lo; y < hi; y += 0.1) {
-          const x = i * 0.1, z = k * 0.1;
-          let dmin = 9, nz = -1;
+        const lo = cy - 1.3 * sc, hi = cy + 1.6 * sc, mR = Math.ceil(1.9 * sc / 0.2);
+        for (let i = -mR; i <= mR; i++) for (let k = -mR; k <= mR; k++) for (let y = lo; y < hi; y += 0.2) {
+          const x = i * 0.2, z = k * 0.2;
+          let dmin = 9;
           for (const [bx, by, bz, r] of blobs) { const d = Math.hypot(x - bx, (y - by) * 1.15, z - bz) - r; if (d < dmin) dmin = d; }
-          if (dmin > 0.15 || dmin < -0.45) continue;
-          nz = 0.9 + 0.2 * vnoise(i + 50, k + Math.round(y * 10) * 3, 3, sd);
-          if (dmin > (nz - 1) * 1.2 || dmin < (nz - 1) * 1.2 - 0.25) continue;   // 表面凹凸：只留外殼兩格
-          const h = hashI(i * 31 + k, Math.round(y * 10), sd), t = (y - lo) / (hi - lo);
-          if (h < 0.08) continue;   // 零星的空隙
-          const clump = vnoise(i * 2 + 7, k * 2 + Math.round(y * 20), 4, sd + 9);   // 一叢一叢的亮暗
-          vx(x, y, z, LEAF[Math.max(0, Math.min(3, Math.floor(t * 2.4 + clump * 1.6 + h * 0.6 - 0.4)))]);
+          const h = hashI(i * 31 + k, Math.round(y * 5), sd);
+          if (dmin > -0.05 + (h - 0.5) * 0.2) continue;
+          const t = (y - lo) / (hi - lo), clump = hashI(i >> 1, Math.round(y * 2.5), (k >> 1) + sd);
+          lv(x, y, z, LEAF[Math.max(0, Math.min(3, Math.floor(t * 2.4 + clump * 1.4 + h * 0.5 - 0.4)))]);
         }
-        if (kind === "cherry") for (let i = 0; i < 10; i++) vx((hashI(i, 1, sd) - 0.5) * 2.4, 0, (hashI(i, 2, sd) - 0.5) * 2.4, 0xF8C8D8);   // 落在地上的花瓣
+        if (kind === "cherry") for (let i = 0; i < 10; i++) B(S(0.1), S(0.1), S(0.1), 0xF8C8D8, S((hashI(i, 1, sd) - 0.5) * 2.4), 0, S((hashI(i, 2, sd) - 0.5) * 2.4));   // 落在地上的花瓣
         break; }
       case "bush": {   // 灌木（v3.30）：一團不規則的葉子，上亮下暗，偶爾開小花（真實公尺，除以 o.k）
         const K = o.k || 1, S = v => Math.round(v / K * 1000) / 1000, sd = o.seed || 3;
