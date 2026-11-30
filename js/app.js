@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.32.0";
+  const VERSION = "3.33.0";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -346,8 +346,12 @@
     render();
     window.scrollTo(0, 0);
   }
+  const PX = (id, cls) => `<svg class="pxi${cls ? " " + cls : ""}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  // 滿版小鎮：3D 小鎮佔滿整個視窗，介面浮在上面
+  const stageOn = () => view === "town" && use3d() && !(ctl && ctl.mode === "town");
   function render() {
     const c = clockNow();
+    document.body.classList.toggle("stage", stageOn());
     renderTop(c);
     document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.nav === view));
     const el = $("#view");
@@ -366,6 +370,15 @@
     $("#clockText").textContent = clockLabel(c) + " " + (WX_ICON[c.weather] || "") + (sl ? "" : c.weather) + sl;
     $("#clockChip").setAttribute("aria-label", clockLabel(c) + "，" + c.weather + (sl ? "，" + sl.trim() : "") + "。時間與設定");
     $("#previewBanner").hidden = true;
+    renderTopSpeed();
+  }
+  function renderTopSpeed() {
+    const box = $("#topSpeed"); if (!box) return;
+    if (!stageOn()) { if (box.innerHTML) box.innerHTML = ""; return; }
+    if (box.firstChild) return updateSpeedUI();
+    const sp = store.preview, live = store.mode === "preview";
+    box.innerHTML = [[0, PX("pause", "s")], [1, "1×"], [5, "5×"], [20, "20×"]].map(([v, t]) => `<button type="button" data-speed="${v}" class="${live && (v === 0 ? sp.paused : !sp.paused && (sp.speed || 1) === v) ? "on" : ""}" aria-label="${v ? "流速 " + v + " 倍" : "暫停"}">${t}</button>`).join("")
+      + `<button type="button" id="plus1h" aria-label="快轉一小時">+1h</button>`;
   }
   function renderPill() {
     const s = slot(), pill = $("#obsPill");
@@ -402,8 +415,8 @@
   function townTopHTML(c) {
     const tf = todayFests(c);
     return `<div class="town-top">
-        ${tf.length ? `<div class="fest-banner">${tf.map(f => `<span class="fest-name">${f.icon} 今天是<span class="nw">〈${esc(f.name)}〉</span></span>`).join("")}${N.life ? `<small class="fest-focus">${N.life.focusHTML(c)}</small>` : ""}</div>` : `<div class="fest-banner plain">${N.life ? N.life.focusHTML(c) : "今天沒有節日"}</div>`}
-        <button type="button" class="btn primary party-btn" id="partyBtn">🎉 發起聚會</button>
+        ${tf.length ? `<div class="fest-banner">${tf.map(f => `<span class="fest-name" aria-label="今天是${esc(f.name)}">${f.icon} <span class="nw">${esc(f.name)}</span></span>`).join("")}${N.life ? `<small class="fest-focus">${N.life.focusHTML(c)}</small>` : ""}</div>` : `<div class="fest-banner plain">${N.life ? N.life.focusHTML(c) : "今天沒有節日"}</div>`}
+        <button type="button" class="btn primary party-btn" id="partyBtn">發起聚會</button>
       </div>
       ${radioHTML()}
       ${N.town3d && N.town3d.supported() ? `<div class="seg view-switch" role="tablist" aria-label="小鎮顯示方式">
@@ -416,14 +429,14 @@
     if (!N.lofi || !N.lofi.tracks) return "";
     const on = N.lofi.isPlaying(), cu = N.lofi.current(), list = N.lofi.mode() === "list";
     return `<div class="radio ${on ? "on" : ""}" id="radio">
-      <button type="button" class="radio-play" id="radioPlay" aria-label="${on ? "暫停" : "播放"}">${on ? "⏸" : "▶"}</button>
+      <button type="button" class="radio-play" id="radioPlay" aria-label="${on ? "暫停" : "播放"}">${PX(on ? "pause" : "play", "m")}</button>
       <button type="button" class="radio-info" id="radioList" aria-label="打開歌單">
         <b id="radioName">${esc(cu ? cu.name : "諾文電台")}</b>
         <small id="radioSub">${esc(on ? (cu && cu.mood ? cu.mood : "") : list ? (N.lofi.shuffle() ? "歌單・隨機播放" : "歌單・依序播放") : "跟著地點換曲")}</small>
         <span class="radio-bar"><i id="radioProg" style="width:${Math.round(N.lofi.progress() * 100)}%"></i></span>
       </button>
-      <button type="button" class="radio-btn ${list && N.lofi.shuffle() ? "on" : ""}" id="radioShuffle" aria-label="隨機播放" ${list ? "" : "disabled"}>🔀</button>
-      <button type="button" class="radio-btn" id="radioNext" aria-label="下一首">⏭</button>
+      <button type="button" class="radio-btn ${list && N.lofi.shuffle() ? "on" : ""}" id="radioShuffle" aria-label="隨機播放" ${list ? "" : "disabled"}>${PX("shuffle", "s")}</button>
+      <button type="button" class="radio-btn" id="radioNext" aria-label="下一首">${PX("next", "s")}</button>
     </div>`;
   }
   function updateRadio() {
@@ -474,23 +487,23 @@
   }
   function renderTown3d(el, c) {
     const sp = store.preview, live = store.mode === "preview";
-    el.innerHTML = townTopHTML(c) + `
+    el.innerHTML = townTopHTML(c) + `<aside class="stage-cast" id="stageCast" aria-label="居民">${castHTML(c)}</aside>
       <div class="t3d ${timeTint(c)}" id="t3d">
         <div class="t3d-loading" id="t3dLoading">小鎮搭建中……</div>
         <div class="t3d-hud t3d-speed" role="group" aria-label="時間流速">
-          ${[[0, `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>`], [1, "1×"], [5, "5×"], [20, "20×"]].map(([v, t]) => `<button type="button" data-speed="${v}" class="${live && (v === 0 ? sp.paused : !sp.paused && (sp.speed || 1) === v) ? "on" : ""}" aria-label="${v ? "流速 " + v + " 倍" : "暫停"}">${t}</button>`).join("")}
+          ${[[0, PX("pause", "s")], [1, "1×"], [5, "5×"], [20, "20×"]].map(([v, t]) => `<button type="button" data-speed="${v}" class="${live && (v === 0 ? sp.paused : !sp.paused && (sp.speed || 1) === v) ? "on" : ""}" aria-label="${v ? "流速 " + v + " 倍" : "暫停"}">${t}</button>`).join("")}
           <button type="button" id="plus1h" aria-label="快轉一小時">+1h</button>
         </div>
         <div class="t3d-hud t3d-tools">
-          <button type="button" id="t3dFull" class="t3d-phone" aria-label="全螢幕看小鎮" aria-pressed="false">⛶</button>
-          <button type="button" id="t3dMore" class="t3d-phone" aria-label="更多鏡頭按鈕" aria-expanded="false">⋯</button>
-          <button type="button" id="t3dHome" aria-label="回到全景">🏠</button>
-          <button type="button" id="t3dLabels" class="${store.ui.labels3d !== false ? "on" : ""}" aria-label="顯示地名">🏷️</button>
-          <button type="button" id="t3dFollow" aria-label="鏡頭跟著居民">📍</button>
-          <button type="button" id="t3dWatch" aria-label="放著看">📺</button>
-          ${N.photo ? `<button type="button" id="t3dPhoto" aria-label="拍照模式" title="拍照模式">📷</button>` : ""}
-          <button type="button" data-rot3d="1" aria-label="向左轉" title="向左轉（Q；右鍵或 Shift＋拖曳也能轉）">⟲</button>
-          <button type="button" data-rot3d="-1" aria-label="向右轉" title="向右轉（E）">⟳</button>
+          <button type="button" id="t3dFull" class="t3d-phone" aria-label="全螢幕看小鎮" aria-pressed="false">${PX("full", "m")}</button>
+          <button type="button" id="t3dMore" class="t3d-phone" aria-label="更多鏡頭按鈕" aria-expanded="false">${PX("more", "m")}</button>
+          <button type="button" id="t3dHome" aria-label="回到全景">${PX("home", "m")}</button>
+          <button type="button" id="t3dLabels" class="${store.ui.labels3d !== false ? "on" : ""}" aria-label="顯示地名">${PX("label", "m")}</button>
+          <button type="button" id="t3dFollow" aria-label="鏡頭跟著居民">${PX("pin", "m")}</button>
+          <button type="button" id="t3dWatch" aria-label="放著看">${PX("tv", "m")}</button>
+          ${N.photo ? `<button type="button" id="t3dPhoto" aria-label="拍照模式" title="拍照模式">${PX("cam", "m")}</button>` : ""}
+          <button type="button" data-rot3d="1" aria-label="向左轉" title="向左轉（Q；右鍵或 Shift＋拖曳也能轉）">${PX("rot", "m")}</button>
+          <button type="button" data-rot3d="-1" aria-label="向右轉" title="向右轉（E）">${PX("rotr", "m")}</button>
         </div>
         <div class="t3d-regions">${N.regions.map(r => `<button type="button" data-fly="${r.id}">${r.name}</button>`).join("")}</div>
         <div class="t3d-follow" id="t3dFollowChip" hidden><span></span><button type="button" id="t3dUnfollow" aria-label="鏡頭不要再跟著">✕</button></div>
@@ -520,6 +533,22 @@
     }).catch(e => { console.error("3d", e && e.stack || e); if (N.splash) N.splash.done(); fail3d = true; if (view === "town") render(); toast("這台裝置無法顯示 3D，先用街區圖"); });
     townSig = "3d|" + todayFests(c).map(f => f.id).join(",") + "|" + timeTint(c);
   }
+  /* 電腦版滿版小鎮左邊的居民欄：在哪、在做什麼，點了看名片 */
+  function castIcon(w, hint) {
+    if (!w.avail) return PX("zz", "s").replace('class="pxi s"', 'class="pxi s st zz"');
+    if (hint) return PX("talk", "s").replace('class="pxi s"', 'class="pxi s st hint"');
+    const a = w.act || "";
+    const id = /吃|喝|茶|咖啡|早餐|午餐|晚餐|點心/.test(a) ? "cup" : /找|查|看|讀|書|研究/.test(a) ? "lens" : /聊|說|講|陪/.test(a) ? "talk" : "walk";
+    return PX(id, "s").replace('class="pxi s"', 'class="pxi s st"');
+  }
+  function castHTML(c) {
+    const where = currentWhere(c), hints = hintSet(c, where);
+    const awake = N.characters.filter(x => where[x.id].avail).length;
+    return `<div class="sc-h"><h2>居民</h2><span><span class="num">${N.characters.length}</span> 人　醒著 <span class="num">${awake}</span> 人</span></div>`
+      + N.characters.map(x => { const w = where[x.id];
+        return `<button type="button" class="cast-row ${card3d === x.id ? "on" : ""}" data-castpick="${esc(x.id)}">${person(x.id, 40)}<span><span class="nm">${esc(x.id)}</span><span class="at"><b>${esc(locName(w.loc))}</b>　${esc(w.act)}</span></span>${castIcon(w, hints.has(x.id))}</button>`; }).join("");
+  }
+  function updateCast(c) { const el = $("#stageCast"); if (el && getComputedStyle(el).display !== "none") { const y = el.scrollTop; el.innerHTML = castHTML(c || clockNow()); el.scrollTop = y; } }
   function showCard3d(id) {
     card3d = id;
     const el = $("#t3dCard"); if (!el) return;
@@ -538,6 +567,7 @@
         <button type="button" class="btn soft" data-cardloc="${esc(w.loc)}">🏠 這個地點</button>
       </div>`;
     el.hidden = false;
+    updateCast(c);
   }
   /* ═════════ 放著看：全螢幕、沒有按鈕，鏡頭自己找有事發生的地方 ═════════ */
   let watching = false;
@@ -569,7 +599,7 @@
   }
   function updateWatchClock() { const el = $("#watchClock"); if (el) { const c = clockNow(); el.textContent = clockLabel(c) + " " + (WX_ICON[c.weather] || ""); } }
   function updateMusicBtn() { const b = $("#musicBtn"); if (b) { const on = N.lofi && N.lofi.isPlaying(); b.classList.toggle("on", !!on); b.setAttribute("aria-label", on ? "關閉音樂" : "播放 lofi 音樂"); } }
-  function hideCard3d() { card3d = null; const el = $("#t3dCard"); if (el) el.hidden = true; }
+  function hideCard3d() { card3d = null; const el = $("#t3dCard"); if (el) el.hidden = true; updateCast(); }
 
   /* ═════════ 3D 小鎮裡的自言自語與閒聊（只是氣氛，不會記進日誌） ═════════ */
   let ambientAt = 0;
@@ -2647,10 +2677,6 @@
         <div class="vol-row"><span>音效音量</span><input type="range" id="sfxVol" min="0" max="100" value="${Math.round((store.ui.sfxVol == null ? 0.6 : store.ui.sfxVol) * 100)}" aria-label="音效音量"></div>
       </section>
       <section>
-        <h4>介面顏色</h4>
-        <div class="seg seg-grid">${[["town", "🕰️ 跟著小鎮時間"], ["system", "📱 跟著手機"], ["light", "☀️ 白天"], ["dark", "🌙 夜晚"]].map(([v, t]) => `<button type="button" data-theme="${v}" class="${(store.ui.theme || "town") === v ? "on" : ""}">${t}</button>`).join("")}</div>
-      </section>
-      <section>
         <h4>3D 畫質</h4>
         <p class="muted" style="margin:0 0 8px">高畫質是完整的城市、光影和夜景；輕量城市是同樣的建築和夜景，範圍小一點、光影簡單一點（電腦比較舊時用）；簡化小鎮是最早的方塊小鎮。自動：電腦用高畫質，手機用簡化小鎮（比較省電、不容易因為記憶體不夠被關掉）。手機想看完整街景可以選輕量城市；手機選高畫質很吃記憶體，如果載不動會自動退回輕量城市。換了之後會重新載入。</p>
         <div class="seg">${[["auto", "🪄 自動"], ["high", "✨ 高畫質"], ["mobile", "🏙️ 輕量城市"], ["low", "🧊 簡化小鎮"]].map(([v, t]) => { let q = "auto"; try { q = localStorage.getItem("novum-quality") || "auto"; } catch (e) { } return `<button type="button" data-quality="${v}" class="${q === v ? "on" : ""}">${t}</button>`; }).join("")}</div>
@@ -2852,6 +2878,7 @@
     if (t.closest && (t.id === "radioPlay" || t.id === "radioNext" || t.id === "radioShuffle" || t.id === "radioList" || t.dataset.track || t.dataset.musicmode || t.dataset.musictool) && musicClick(t)) return;
     if (t.id === "t3dFollow") { const id = slot().observing || card3d; if (id) { N.town3d.focus(id, true); toast("鏡頭跟著" + id); } else toast("先點一位居民，或開始觀察某人"); return; }
     if (d.follow3d) { N.town3d.focus(d.follow3d, true); return; }
+    if (d.castpick) { if (N.town3d && N.town3d.isReady()) N.town3d.focus(d.castpick, false); return showCard3d(d.castpick); }
     if (d.cardloc) { hideCard3d(); return openLocation(d.cardloc); }
     if (t.id === "card3dClose") return hideCard3d();
     if (d.focus && N.life) { const f = N.life.focusOf(clockNow()); return toast(`${f.icon} ${f.name}：${f.desc}`); }
@@ -2933,7 +2960,7 @@
   });
 
   /* ═════════ 時間流動 ═════════ */
-  let lastMinute = -1, lastCardMin = -1;
+  let lastMinute = -1, lastCardMin = -1, lastCastMin = -1;
   /* ═════════ 生活層：每半小時一步，回來時補算離開的時間 ═════════ */
   function lifeSync(c) {
     if (!N.life) return;
@@ -3009,6 +3036,7 @@
       if (view === "town" && use3d() && N.town3d.isReady() && $("#t3d")) {
         N.town3d.update(state3d(c));
         if (card3d && !$("#t3dCard").hidden && c.min !== lastCardMin) { lastCardMin = c.min; showCard3d(card3d); }
+        else if (c.min !== lastCastMin) { lastCastMin = c.min; updateCast(c); }
         ambientTick(c);
         if (watching) updateWatchClock();
       }

@@ -1,8 +1,8 @@
 /* 諾文小鎮 Service Worker：離線也能打開
  * 更新內容後，把 CACHE 的版本號 +1，使用者下次開啟就會拿到新版。 */
-const CACHE = "novum-town-v3.32.0";
+const CACHE = "novum-town-v3.33.0";
 const FILES = [
-  "./", "index.html", "manifest.webmanifest", "css/style.css",
+  "./", "index.html", "manifest.webmanifest", "css/style.css", "css/pixel.css", "fonts/boutique9x9.woff2", "fonts/kenney-future-square.woff2",
   "data/characters.js", "data/locations.js", "data/schedules.js",
   "data/events-new.js", "data/events-more.js", "data/events-original.js",
   "data/events-solo.js", "data/voices.js", "data/voices-b.js", "data/relations.js", "data/phone.js", "data/phone-voices.js", "data/festivals.js", "data/shops.js", "data/floorplans.js", "data/interiors.js", "data/interiors-extra.js", "data/outdoor.js", "data/diary.js", "data/skins.js", "data/wishes.js", "data/doings.js",
