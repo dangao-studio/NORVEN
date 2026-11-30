@@ -1349,8 +1349,9 @@
     grass: (x, z, h) => {
       const n = vnoise(x, z, 9, 11), m = vnoise(x, z, 3, 12);
       if (h > 0.992) return pick([0xF4D35E, 0xFFFFFF, 0xF2B5C9], Math.floor(h * 1000));
-      const base = n < 0.35 ? 0x5E9A4A : n < 0.7 ? 0x68A452 : 0x74AE5C;
-      return m < 0.18 ? mix(base, 0x8A9A50, 0.45) : h < 0.3 ? mix(base, 0x000000, 0.06) : h > 0.8 ? mix(base, 0xFFFFFF, 0.06) : base;
+      // v3.34.4：對比加強（像廣場地磚那樣一眼看得出紋理）：三種底色差多一點、每格深淺跳動大一點、偶爾一格乾草色
+      const base = n < 0.35 ? 0x56923F : n < 0.7 ? 0x66A250 : 0x78B45E;
+      return m < 0.16 ? mix(base, 0x9AA052, 0.5) : h < 0.28 ? mix(base, 0x000000, 0.13) : h > 0.78 ? mix(base, 0xFFFFFF, 0.12) : h > 0.74 ? mix(base, 0xC8B868, 0.3) : base;
     },
     stone: (x, z, h) => {   // 錯縫的長方石板，每塊一個色調，縫是深灰
       const row = Math.floor(z / 3), off = row % 2 ? 2 : 0, col = Math.floor((x + off) / 4);
