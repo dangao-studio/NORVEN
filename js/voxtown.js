@@ -494,7 +494,10 @@
       if (x >= 0 && x < W && z >= 0 && z < D) continue;
       const edge = x === -S || x === W + S - 1 || z === -S || z === D + S - 1;
       const seam = (x + 200) % 8 === 0 || (z + 200) % 8 === 0;
-      set(x, 0, z, edge ? C.curb : C.side); set(x, 1, z, edge ? C.curb : seam ? C.seam : C.side);
+      // v3.34：一塊一塊的方磚（8 格一塊）深淺不一，偶爾一塊顏色舊一點
+      const tile = hash(Math.floor((x + 200) / 8), info.seed | 0, Math.floor((z + 200) / 8));
+      const sc = tile < 0.12 ? mixC(C.side, 0x000000, 0.07) : tile > 0.9 ? mixC(C.side, 0xFFFFFF, 0.12) : C.side;
+      set(x, 0, z, edge ? C.curb : C.side); set(x, 1, z, edge ? C.curb : seam ? C.seam : sc);
     }
     const crystals = [];
     const onWalk = (x, z, i) => {
@@ -506,11 +509,7 @@
           crystals.push([x + 0.5, 21, z + 0.5]); lamps.push([x + 0.5, z + 0.5]);
         } else lampPost(x, z, gas, lamps);
       }
-      else {
-        box(x - 2, 2, z - 2, x + 3, 3, z + 3, (a, b, c) => (a === x - 2 || a === x + 2 || c === z - 2 || c === z + 2) ? C.curb : C.soil);
-        box(x, 3, z, x + 1, 17, z + 1, C.trunk);
-        blob(x + 0.5, 18, z + 0.5, 4.5, 3.8, 4.5, (a, b, c) => pick(info.reg === "oldtown" ? [0x5A7A3A, 0x4E6E34, 0x667F40] : C.leaf, Math.floor(a / 3), Math.floor(b / 3), Math.floor(c / 3)));
-      }
+      else streetTree(x, z, i, info);
     };
     let i = 0;
     // 兩側人行道上的東西要避開各排的門前小路（街區內 56、112、168 格）
@@ -520,7 +519,7 @@
     for (let z = 12; z < D - 4; z += 22) { if (!lane(z) && !(info.alley === "w" && alleyZ(z))) onWalk(-S + 4, z, i++); if (!lane(z + 11) && !(info.alley === "e" && alleyZ(z + 11))) onWalk(W + S - 5, z + 11, i++); }
     /* 街道家具：路燈和行道樹之間，靠路緣那側隨機放長椅、腳踏車架、郵筒、垃圾桶、花箱、書報箱、魔導資訊柱 */
     const furn = (x, z, ax, k) => {
-      const r = hash(x, k, info.seed | 0), kind = Math.floor(hash(k, x + z, 77) * 8);
+      const r = hash(x, k, info.seed | 0), kind = Math.floor(hash(k, x + z, 77) * 12);
       if (r > 0.6) return;
       const X = (a, b) => ax ? x + a : x + b, Z = (a, b) => ax ? z + b : z + a;   // a：沿著街、b：往路緣
       if (kind === 0) bench(ax ? x - 4 : x, ax ? z : z - 4, ax);
@@ -530,6 +529,13 @@
       else if (kind === 4) { const x1 = ax ? x + 7 : x + 3, z1 = ax ? z + 3 : z + 7; box(x, 2, z, x1, 4, z1, (a, b, c) => b === 3 && a > x && a < x1 - 1 && c > z && c < z1 - 1 ? (hash(a, 5, c) < 0.4 ? pick(FLW, a, 1, c) : 0x5A8634) : C.wood); }
       else if (kind === 5) { box(x, 2, z, x + 2, 7, z + 2, [0x3A6ABA, 0xE8B83A, 0x5A9A6A][Math.floor(hash(x, z, 9) * 3)]); set(x, 6, z, 0xF4F0E4); }
       else if (kind === 6 && info.crystal) { box(x, 2, z, x + 2, 4, z + 2, C.iron); box(x, 4, z, x + 2, 11, z + 2, 0x4A4E5A); light(x, 9, z); light(x + 1, 8, z + 1); box(x, 11, z, x + 2, 12, z + 2, C.gold); }
+      else if (kind === 8) {   // 路牌：一根桿子上兩塊方向指示
+        box(x, 2, z, x + 1, 20, z + 1, C.iron);
+        for (const [y, c, l] of [[17, 0x2E6A4A, 5], [14, 0x3A5A8A, 4]]) for (let q = 1; q <= l; q++) for (let yy = y; yy < y + 2; yy++) set(ax ? x + q : x, yy, ax ? z : z + q, q === l ? 0xF4F0E4 : c);
+      }
+      else if (kind === 9) { box(X(0, 0), 2, Z(0, 0), X(0, 0) + 1, 9, Z(0, 0) + 1, C.iron); box(X(0, 1), 2, Z(0, 1), X(0, 1) + 1, 5, Z(0, 1) + 1, 0x1E1E22); box(X(2, 1), 2, Z(2, 1), X(2, 1) + 1, 5, Z(2, 1) + 1, 0x1E1E22); set(X(1, 1), 5, Z(1, 1), [0x3A6E9A, 0xC8402A, 0x5A9A6A][Math.floor(hash(x, z, 5) * 3)]); set(X(1, 1), 4, Z(1, 1), 0x2A2A2E); }   // 靠在路燈旁的一台腳踏車
+      else if (kind === 10) { box(x, 2, z, x + 3, 4, z + 3, 0x9A9488); blob(x + 1.5, 6, z + 1.5, 2, 2.2, 2, (a, b, c) => pick(C.leaf, a >> 1, b >> 1, c >> 1)); }   // 方形花缽＋小灌木
+      else if (kind === 11) { box(x, 2, z, x + 2, 8, z + 2, 0x4A6A8A); box(x, 8, z, x + 2, 9, z + 2, 0x3A5A7A); set(x, 6, z, 0xF4D35E); set(x + 1, 6, z, 0xF4D35E); }   // 小郵局寄物箱
       else { for (let q = 0; q < 3; q++) box(X(q * 3, 0), 2, Z(q * 3, 0), X(q * 3, 0) + 1, 5, Z(q * 3, 0) + 1, 0x8A8E96); }
     };
     for (let x = 20; x < W - 6; x += 20) { furn(x, -S + 1, true, 1); furn(x + 10, D + S - 4, true, 2); }
@@ -542,6 +548,35 @@
     // 消防栓、垃圾桶
     for (let k = 0; k < 4; k++) { const x = 4 + Math.floor(hash(k, info.seed, 1) * (W - 8)); box(x, 2, D + S - 4, x + 2, 6, D + S - 2, k % 2 ? 0xD8402A : 0x5A7E6A); }
     return { meshes: meshes(info), lamps: lamps.map(([x, z]) => [x * V, z * V]), crystals: crystals.map(([x, y, z]) => [x * V, y * V, z * V]) };
+  }
+  /* v3.34 行道樹：每個區有自己的幾種樹，樹高、樹冠大小不一；樹穴有鐵格柵、花圈或矮護欄 */
+  const TREE_KIND = { central: ["round", "round", "cherry", "tall"], academy: ["round", "birch", "tall", "cherry"], oldtown: ["maple", "round", "maple", "pine"], outer: ["round", "tall", "pine", "round"], pero: ["cherry", "round", "cherry", "tall"], other: ["round", "pine", "birch", "round"] };
+  function streetTree(x, z, i, info) {
+    const reg = info.reg || "central", sd = (info.seed | 0) + i * 17, kinds = TREE_KIND[reg] || TREE_KIND.central;
+    const kind = kinds[Math.floor(hash(sd, x, z) * kinds.length)], h = 15 + Math.floor(hash(x, sd, z) * 5), pit = Math.floor(hash(z, x, sd) * 3);
+    // 樹穴
+    if (pit === 0) box(x - 2, 2, z - 2, x + 3, 3, z + 3, (a, b, c) => (a === x - 2 || a === x + 2 || c === z - 2 || c === z + 2) ? C.iron : ((a + c) % 2 ? 0x3A3C42 : C.soil));   // 鐵格柵
+    else if (pit === 1) { box(x - 2, 2, z - 2, x + 3, 3, z + 3, (a, b, c) => (a === x - 2 || a === x + 2 || c === z - 2 || c === z + 2) ? C.curb : C.soil); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [-1, 0]]) if (hash(x + dx, sd, z + dz) < 0.7) set(x + dx + (dx > 0 ? 1 : 0), 3, z + dz + (dz > 0 ? 1 : 0), pick(FLW, x + dx, sd, z + dz)); }   // 小花
+    else { box(x - 2, 2, z - 2, x + 3, 3, z + 3, (a, b, c) => (a === x - 2 || a === x + 2 || c === z - 2 || c === z + 2) ? C.curb : 0x5A8634); for (const [a, c] of [[x - 2, z - 2], [x + 2, z - 2], [x - 2, z + 2], [x + 2, z + 2]]) box(a, 3, c, a + 1, 6, c + 1, C.iron); }   // 草＋矮護欄
+    const L = tone => (a, b, c) => pick(tone, Math.floor(a / 3), Math.floor(b / 3), Math.floor(c / 3));
+    if (kind === "pine") {
+      box(x, 3, z, x + 1, 8, z + 1, C.trunk);
+      for (let y = 7; y < h + 6; y += 2) { const r = Math.max(1.2, 3.6 * (1 - (y - 7) / (h - 1))); blob(x + 0.5, y, z + 0.5, r, 1.2, r, (a, b) => pick(C.pine, 0, b >> 2, 0), 0.1); }
+    } else if (kind === "tall") {   // 細長的白楊
+      box(x, 3, z, x + 1, 9, z + 1, C.trunk);
+      blob(x + 0.5, h + 1, z + 0.5, 2.6, 7, 2.6, L([0x5E8A3A, 0x6A963E, 0x527E34]));
+    } else if (kind === "birch") {
+      for (let y = 3; y < h - 2; y++) set(x, y, z, hash(x, y, sd) < 0.2 ? 0x3A3A3A : 0xEDEAE0);
+      blob(x + 0.5, h, z + 0.5, 3.8, 3.2, 3.8, L([0x8AB84A, 0x9AC456, 0x7AAA40]));
+    } else {
+      box(x, 3, z, x + 1, h - 1, z + 1, C.trunk);
+      const tone = kind === "cherry" ? [0xF2B5C9, 0xF8CCD8, 0xE89AB4] : kind === "maple" ? [0xD8783A, 0xE8A040, 0xC8582E] : (reg === "oldtown" ? [0x5A7A3A, 0x4E6E34, 0x667F40] : C.leaf);
+      const r = 4 + hash(sd, 3, x) * 1.2;
+      blob(x + 0.5, h, z + 0.5, r, r * 0.82, r, L(tone));
+      blob(x + 0.5 + (hash(sd, 4, z) - 0.5) * 3, h - 2, z + 0.5 + (hash(sd, 5, z) - 0.5) * 3, r * 0.6, r * 0.5, r * 0.6, L(tone));
+      // 落花、落葉：樹穴旁的人行道上幾點
+      if (kind === "cherry" || kind === "maple") for (let q = 0; q < 6; q++) { const a = x + Math.floor((hash(sd, q, 6) - 0.5) * 9), c = z + Math.floor((hash(sd, q, 7) - 0.5) * 9); if (Math.abs(a - x) > 2 || Math.abs(c - z) > 2) set(a, 2, c, tone[q % 3]); }
+    }
   }
   // 沒有地點的空格：小花園或背景小屋，讓街區不會空一塊
   function filler(three, info) {
