@@ -333,11 +333,23 @@
         if (p.awning) for (let x = x0 + 1; x < x1 - 1; x++) for (let k = 0; k < 8; k++) { const y = 28 - Math.floor(k * 0.6), c = ((x - x0) >> 2) % 2 ? p.awning : 0xF4F0E8; G.set(x, y, z1 + k, c, 0); if (k === 7) G.set(x, y - 1, z1 + k, c, 0); }
         G.set(dx - 2, 18, z1, 0x2E3238, 0); G.set(dx - 2, 17, z1, 0xFFC878, F_GLOW); lamps.push([(dx - 2) * V, (z1 + 1) * V, 0xFF9A48]);
       } else for (const sx of slots) {
+        // v3.34：偶爾整扇百葉窗關著
+        if (p.shutter && !LITE && H(sx, f, x0 + 31) < 0.12) { for (let i = 0; i < 9; i++) for (let j = 0; j < 13; j++) G.set(sx - 4 + i, ya + 9 + j, zf, i === 0 || i === 8 || j === 0 || j === 12 ? p.frame : j % 3 ? p.shutter : mix(p.shutter, 0x000000, 0.15), 0); continue; }
         win(G, sx - 4, ya + 9, zf, 9, 13, p.frame, 0xF6DCA0);
+        // 鐵欄杆小陽台（有的樓層整排都有，有的只有一兩扇）
+        if (!LITE && f > 0 && (H(x0, f, 41) < 0.28 || H(sx, f, 42) < 0.12)) {
+          for (let i = -2; i <= 10; i++) for (let k = 1; k <= 3; k++) G.set(sx - 4 + i, ya + 8, z1 + k - 1, 0xC8BCA8, 0);
+          for (let i = -2; i <= 10; i++) { G.set(sx - 4 + i, ya + 12, z1 + 2, 0x2E3238, 0); if (i % 2 === 0 || i === 10) for (let y = ya + 9; y < ya + 12; y++) G.set(sx - 4 + i, y, z1 + 2, 0x2E3238, 0); }
+          for (let k = 0; k < 2; k++) { G.set(sx - 6, ya + 12, z1 + k, 0x2E3238, 0); G.set(sx + 6, ya + 12, z1 + k, 0x2E3238, 0); }
+          if (H(sx, f, 43) < 0.6) { G.set(sx + 4, ya + 9, z1 + 1, 0xB8683E, 0); G.set(sx + 4, ya + 10, z1 + 1, 0x5E9A4E, 0); G.set(sx + 5, ya + 10, z1 + 1, H(sx, f, 44) < 0.5 ? 0xF0607A : 0x5E9A4E, 0); }
+          continue;
+        }
         if (p.shutter) for (const s of [-4, 10]) for (let i = 0; i < 3; i++) for (let j = 0; j < 13; j++) G.set(sx - 4 + s + i, ya + 9 + j, z1, j % 3 ? p.shutter : mix(p.shutter, 0x000000, 0.15), 0);
         if (p.flowers !== false && !LITE) for (let i = -1; i <= 9; i++) { G.set(sx - 4 + i, ya + 7, z1, 0x8A4E30, 0); if (H(i, f, sx) < 0.7) G.set(sx - 4 + i, ya + 8, z1, [0xF0607A, 0xF4D35E, 0xFFFFFF, 0x5E9A4E][Math.floor(H(sx, i, 2) * 4)], 0); }
       }
       for (let x = x0 - 1; x <= x1; x++) G.set(x, yb - 1, z1, p.trim, 0);
+      // 轉角的隅石（一長一短交錯）
+      if (!LITE && !ground) for (let y = ya; y < yb - 1; y++) { if (Math.floor(y / 4) % 2) continue; const c = mix(p.wall, 0xFFFFFF, 0.25), L = (Math.floor(y / 8) % 2) ? 3 : 2; for (let i = 0; i < L; i++) { G.set(x0 + i, y, z1, c, 0); G.set(x1 - 1 - i, y, z1, c, 0); } }
     } else if (st === "C") {
       if (ground) {
         for (let x = x0 + 2; x < x1 - 2; x++) for (let y = 4; y < 24; y++) {
@@ -552,7 +564,14 @@
       top = y;
       for (let x = x0 - ov; x < x1 + ov; x++) {
         const lift = st === "C" && (x < x0 - ov + 3 || x > x1 + ov - 4) && k < 3 ? 1 : 0;
-        const c = (!LITE && k % 3 === 0) ? mix(tileC, 0x000000, 0.14) : tileC;   // 一排一排的瓦（同一排同色，網格比較省）
+        let c = (!LITE && k % 3 === 0) ? mix(tileC, 0x000000, 0.14) : tileC;   // 一排一排的瓦
+        // v3.34：錯縫的瓦片接縫（每排錯開半塊）、偶爾一片顏色深淺不同、屋簷最外一排深一點
+        if (!LITE && k % 3 !== 0) {
+          const off = (Math.floor(k / 3) % 2) * 3;
+          if ((x - x0 + 60 + off) % 6 === 0) c = mix(tileC, 0x000000, 0.08);
+          else if (st === "E" && H(x >> 1, k, x0) < 0.035) c = mix(tileC, H(x, k, 9) < 0.5 ? 0xFFFFFF : 0x000000, 0.12);
+        }
+        if (!LITE && k === 0) c = mix(tileC, 0x000000, 0.22);
         G.set(x, y + lift, za, c, 0); G.set(x, y + lift, zb, c, 0);
       }
       for (const x of [x0, x1 - 1]) for (let z = za + 1; z < zb; z++) G.set(x, y, z, st === "E" ? p.wall : st === "C" ? 0x6E747C : 0xEEE6D6, 0);
@@ -571,8 +590,50 @@
       for (let x = x0 - ov; x < x1 + ov; x++) G.set(x, top + 1, zc, 0x2E3238, 0);
       for (const x of [x0 - ov, x1 + ov - 1]) for (let y = top + 1; y < top + 4; y++) G.set(x, y, zc, 0x2E3238, 0);
     }
-    if (st === "E" && p.chimney) fill(G, x1 - 8, Ht, z0 + 4, x1 - 4, top + 5, z0 + 8, (x, y) => (y % 3 === 0) ? 0x8A503A : 0xB06A4A);
+    if (st === "E" && p.chimney) {
+      fill(G, x1 - 8, Ht, z0 + 4, x1 - 4, top + 5, z0 + 8, (x, y) => (y % 3 === 0) ? 0x8A503A : 0xB06A4A);
+      if (!LITE) { fill(G, x1 - 9, top + 5, z0 + 3, x1 - 3, top + 6, z0 + 9, () => 0x7A4632); G.set(x1 - 7, top + 6, z0 + 5, 0x6A4A3A, 0); G.set(x1 - 5, top + 6, z0 + 6, 0x6A4A3A, 0); }   // 煙囪頂的壓條和兩支小煙管
+    }
+    if (!LITE && st !== "Y") roofLife(G, x0, x1, z0, z1, Ht, top, ov, slope, st, tileC, p);
     return top + 4;
+  }
+  /* v3.34 屋頂的生活感：屋脊壓條、前坡的老虎窗、後坡的天窗、站在屋脊上的鴿子、電視天線 */
+  function roofLife(G, x0, x1, z0, z1, Ht, top, ov, slope, st, tileC, p) {
+    const w = x1 - x0, d = z1 - z0, half = Math.floor((d + ov * 2) / 2), sd = x0 * 7 + z0 * 3 + Ht;
+    const yAt = k => Ht + Math.floor(k * slope);   // 第 k 排的高度（從屋簷往上數）
+    const zF = k => z1 + ov - 1 - k;                 // 前坡（朝街）第 k 排的 z
+    const zB = k => z0 - ov + k;                     // 後坡
+    // 屋脊壓條（歐式、日式；中式本來就有）
+    if (st !== "C") { const k = half - 1, cap = mix(tileC, 0x000000, 0.3); for (let x = x0 - ov; x < x1 + ov; x++) { G.set(x, yAt(k) + 1, zF(k), cap, 0); if (zB(k) !== zF(k)) G.set(x, yAt(k) + 1, zB(k), cap, 0); } }
+    // 老虎窗：歐式三層以上、牆寬夠才有；小山牆＋窗
+    if (st === "E" && w >= 40 && half >= 10) {
+      const n = w >= 70 ? 2 : 1;
+      for (let q = 0; q < n; q++) {
+        const cx = x0 + Math.round(w * (n === 1 ? 0.35 + H(sd, 1, 3) * 0.3 : (q + 0.5) / n)), k0 = 3, k1 = Math.min(half - 3, 8), dw = 4;
+        const yb = yAt(k0) + 1, yt = yAt(k1) + 1, zf = zF(k0);
+        for (let x = cx - dw; x <= cx + dw; x++) for (let y = yb; y <= yt + 1; y++) for (let z = zF(k1); z <= zf; z++) {
+          const front = z === zf, side = x === cx - dw || x === cx + dw;
+          if (!front && !side) continue;
+          const win = front && !side && x > cx - dw + 1 && x < cx + dw - 1 && y > yb && y < yt;
+          G.set(x, y, z, win ? 0xF2D49A : front && (y === yb || x === cx - dw + 1 || x === cx + dw - 1) ? 0xF4EEE2 : p.wall, win ? F_WIN : 0);
+        }
+        // 小屋頂（兩邊往下斜）
+        for (let i = 0; i <= dw + 1; i++) for (let z = zF(k1) - 1; z <= zf + 1; z++) { G.set(cx - i, yt + 2 + (dw + 1 - i), z, tileC, 0); G.set(cx + i, yt + 2 + (dw + 1 - i), z, tileC, 0); }
+      }
+    }
+    // 天窗：後坡一兩扇
+    if (half >= 8 && H(sd, 2, 5) < 0.55) {
+      const n = 1 + (w > 60 && H(sd, 3, 5) < 0.5 ? 1 : 0);
+      for (let q = 0; q < n; q++) { const sx = x0 + 6 + Math.floor(H(sd, q + 4, 5) * Math.max(1, w - 14)), k0 = 3 + Math.floor(H(sd, q, 6) * 3);
+        for (let i = 0; i < 5; i++) for (let k = k0; k < k0 + 4; k++) G.set(sx + i, yAt(k) + 1, zB(k), i === 0 || i === 4 || k === k0 || k === k0 + 3 ? 0x5A5E66 : 0x8AB4C8, 0); }
+    }
+    // 電視天線（歐式、日式偶爾）
+    if (st !== "C" && H(sd, 7, 8) < 0.3) { const ax = x0 + 5 + Math.floor(H(sd, 8, 8) * Math.max(1, w - 10)), k = half - 1, y0 = yAt(k) + 2, z = zF(k);
+      for (let y = y0; y < y0 + 9; y++) G.set(ax, y, z, 0x6A6E76, 0);
+      for (const [yy, l] of [[y0 + 5, 3], [y0 + 7, 2], [y0 + 8, 1]]) for (let i = -l; i <= l; i++) G.set(ax + i, yy, z, 0x6A6E76, 0); }
+    // 鴿子：屋脊上站兩三隻
+    if (H(sd, 9, 8) < 0.45) { const k = half - 1, z = zF(k), y = yAt(k) + 2 + (st !== "C" ? 1 : 0), n = 2 + Math.floor(H(sd, 10, 8) * 2), bx = x0 + 4 + Math.floor(H(sd, 11, 8) * Math.max(1, w - 14));
+      for (let q = 0; q < n; q++) { const x = bx + q * 3 + Math.floor(H(sd, q, 12) * 2); G.set(x, y, z, 0x8E929A, 0); G.set(x + 1, y, z, 0x8E929A, 0); G.set(x + 1, y + 1, z, 0x6E7480, 0); } }
   }
   // 一棟：floors＝每層的風格（下 → 上）。回傳最高點（公尺）
   function building(G, b, floors, p, lamps) {
@@ -848,7 +909,13 @@
         G.set(x, y, bz, edge ? 0x2A2C32 : stripe ? col : mix(col, 0x101218, 0.78), edge ? 0 : F_GLOW);
       }
       icon(G, nm, "z", bz + 1, bx0 + 3, by + 9, 0xFFFFFF, F_GLOW);
-      for (let x = bx0; x < bx0 + bw; x++) for (let y = by + 6; y < by + 6 + bh; y++) G.set(x, y, bz - 1, 0x3A3E46, 0);
+      // v3.34：背面也有畫面（左右相反），從另一邊看不再是一塊空白的黑板子
+      for (let x = bx0; x < bx0 + bw; x++) for (let y = by + 6; y < by + 6 + bh; y++) {
+        const edge = x === bx0 || x === bx0 + bw - 1 || y === by + 6 || y === by + 5 + bh;
+        const stripe = !edge && x < bx0 + bw - 12 && (y - by - 6) % 4 === 2 && x > bx0 + 2;
+        G.set(x, y, bz - 1, edge ? 0x2A2C32 : stripe ? col : mix(col, 0x101218, 0.78), edge ? 0 : F_GLOW);
+      }
+      icon(G, nm, "z", bz - 2, bx0 + bw - 10, by + 9, 0xFFFFFF, F_GLOW, true);
       lamps.push([cx * V, (bz + 2) * V, col]);
       hi = Math.max(hi, by + 6 + bh);
     }
@@ -978,11 +1045,17 @@
         for (let y = 0; y < h; y++) for (let xx = x; xx < x + w; xx++) for (let z = z0; z < z1; z++) {
           if (!(xx === x || xx === x + w - 1 || z === z0 || z === z1 - 1 || y === h - 1)) continue;
           const winy = y % 7 >= 3 && y % 7 <= 4 && y > 1, winx = (xx - x) % 3 === 1;
-          const isWin = winy && winx && (z === z1 - 1 || z === z0);
-          G.set(xx, y, z, isWin ? (st === "Y" ? 0x9AE8F0 : 0xF4D8A0) : wc, isWin ? F_WIN : 0);
+          const isWin = winy && winx && (z === z1 - 1 || z === z0 || xx === x || xx === x + w - 1);
+          // v3.34：窗戶有的拉上窗簾（暗一點）、樓層之間一條腰線、一樓是店面的顏色
+          const dark = isWin && H(xx, y, s2) < 0.3, band = !isWin && y % 7 === 0 && y > 0, shop = y < 3 && (z === z1 - 1) && (xx - x) % 4 !== 0;
+          G.set(xx, y, z, isWin ? (dark ? (st === "Y" ? 0x4A6A78 : 0x8A6A4A) : (st === "Y" ? 0x9AE8F0 : 0xF4D8A0)) : band ? mix(wc, 0x000000, 0.12) : shop ? mix(wc, 0x3A2A1E, 0.45) : wc, isWin && !dark ? F_WIN : 0);
         }
         G.inside(x + 1, 0, z0 + 1, x + w - 1, h - 1, z1 - 1);
-        if (st === "Y") { /* 平頂，不加燈條 */ }
+        if (st === "Y") {   // 平頂：女兒牆，偶爾一個水塔或天線
+          for (let xx = x; xx < x + w; xx++) { G.set(xx, h, z0, 0x4A4E56, 0); G.set(xx, h, z1 - 1, 0x4A4E56, 0); }
+          if (H(s2, 7, 8) < 0.4 && w > 5) { const tx = x + 2 + Math.floor(H(s2, 8, 8) * (w - 4)), tz = z0 + 2; for (let y = h; y < h + 4; y++) { G.set(tx, y, tz, 0x7A8088, 0); G.set(tx + 1, y, tz, 0x7A8088, 0); G.set(tx, y, tz + 1, 0x6A7078, 0); G.set(tx + 1, y, tz + 1, 0x6A7078, 0); } }
+          else if (H(s2, 9, 8) < 0.4) for (let y = h; y < h + 6; y++) G.set(x + 1, y, z0 + 2, 0x6A6E76, 0);
+        }
         else for (let k2 = 0; k2 < (z1 - z0) / 2 + 1; k2++) for (let xx = x; xx < x + w; xx++) { G.set(xx, h + Math.floor(k2 * 0.8), z0 + k2, rc, 0); G.set(xx, h + Math.floor(k2 * 0.8), z1 - 1 - k2, rc, 0); }
         x += w; k++;
       }

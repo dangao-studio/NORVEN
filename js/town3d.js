@@ -1713,7 +1713,7 @@
     const car = (x, z, ry, c) => { const g = G(x, z, ry); box(g, 0.9, 0.45, 1.8, M(c), 0, 0.15, 0); box(g, 0.8, 0.4, 0.95, M(c), 0, 0.6, -0.1); box(g, 0.82, 0.3, 0.75, M(0xBFD8E8), 0, 0.64, -0.1);
       for (const wx of [-0.45, 0.45]) for (const wz of [-0.55, 0.55]) box(g, 0.12, 0.3, 0.3, M(0x1E1E22), wx, 0, wz); };
     let ci = 0;
-    for (const z of AZ) for (const side of [-1, 1]) for (let x = GRID.minX + 20; x < GRID.maxX - 20; x += 9.5) { if (AX.some(v => Math.abs(x - v) < 6) || rnd(x, z + side) < 0.85 || !GRID.onRoad(x - 2, z + side * 2.2) || !GRID.onRoad(x + 2, z + side * 2.2) || !GRID.onRoad(x, z + side * 3.2)) continue; car(x, z + side * 2.2, side > 0 ? -Math.PI / 2 : Math.PI / 2, CAR[ci++ % CAR.length]); }
+    // 路邊停的車改在 buildRoadLife（停車格）
     const bs = G(GRID.plaza.x + 4, GRID.rowZ[1] - 1.2, Math.PI);
     box(bs, 2.2, 0.08, 0.8, M(0x3A6E9A), 0, SH + 2.0, 0); for (const xx of [-1, 1]) box(bs, 0.07, 2.0, 0.07, M(0x2E3238), xx, SH, 0.3);
     box(bs, 2.1, 1.3, 0.05, new T.MeshLambertMaterial({ color: 0xBFD8E8, transparent: true, opacity: 0.5 }), 0, SH + 0.5, -0.35); box(bs, 1.7, 0.07, 0.35, M(0x9A6A40), 0, SH + 0.42, -0.12);
@@ -2686,6 +2686,91 @@
     }
     // 路上跑的車（原本路過的鎮民拿掉了）
     buildTraffic();
+    buildRoadLife();
+  }
+  /* ═════════ 馬路的細節（v3.34）：補過的柏油、裂縫、人孔蓋、路邊水溝蓋、油漬、大道的白色邊線、路邊停的車 ═════════
+   * 沿著車流的路網（roadNet）每一段走：一般路柏油半寬 1.2、大道 2.7（路寬減掉兩邊人行道）。路口前後 3 單位不放（斑馬線、轉彎）。
+   * 全部壓成一塊網格；平貼在路面上（0.021～0.03），比中線虛線、斑馬線低。 */
+  function buildRoadLife() {
+    if (!roadNet || !roadNet.list.length) return;
+    const B = Batch(), Y = 0.021, ROAD = 0x8A8C92;
+    const rq = (cx, cz, w, d, ry, y, c) => { const cs = Math.cos(ry), sn = Math.sin(ry), hx = w / 2, hz = d / 2;
+      const P = [[-hx, -hz], [-hx, hz], [hx, hz], [hx, -hz]].map(([a, b2]) => [cx + a * cs + b2 * sn, cz - a * sn + b2 * cs]);
+      B.quad(P[0], P[1], P[2], P[3], y, c); };
+    const seen = new Set(), oldReg = x => x < GRID.colX[0] - 30;
+    let parked = 0;
+    const CARC = [0xD8705A, 0x6A9AC8, 0xF2EEE2, 0x8AB880, 0xE8C060, 0xB88AC8, 0x4A5A6A, 0x3A4A5E];
+    for (const A of roadNet.list) for (const Bn of A.out) {
+      const k = A.x < Bn.x || (A.x === Bn.x && A.z < Bn.z) ? A.x + "," + A.z + ">" + Bn.x + "," + Bn.z : Bn.x + "," + Bn.z + ">" + A.x + "," + A.z;
+      if (seen.has(k)) continue; seen.add(k);
+      const dx = Bn.x - A.x, dz = Bn.z - A.z, L = Math.hypot(dx, dz); if (L < 7) continue;
+      const ux = dx / L, uz = dz / L, ry = Math.atan2(ux, uz);   // 沿路方向
+      const wide = laneOff(A, Bn) > 1, hw = wide ? 2.7 : 1.2, m0 = 3.2, m1 = L - 3.2;
+      const at = (t, o) => [A.x + ux * t - uz * o, A.z + uz * t + ux * o];   // t 沿路、o 往側邊（正＝右）
+      const sd = (A.x + Bn.x) * 13.1 + (A.z + Bn.z) * 7.7;
+      // 補過的柏油：幾塊深淺不一的長方形（一般路橫跨整條，大道只補一個車道）
+      for (let t = m0 + hs2(sd, 1) * 4; t < m1 - 1; t += 5 + hs2(sd, t) * 7) {
+        if (hs2(t, sd) > 0.45) continue;
+        const len = 0.8 + hs2(sd, t + 1) * 2.2, w = wide ? 1.1 + hs2(t, 3) * 1.2 : 0.8 + hs2(t, 4) * (hw * 2 - 0.9), off = (hs2(t, 5) - 0.5) * (hw * 2 - w);
+        const [x, z] = at(t, off), c = hs2(t, 6) < 0.6 ? 0x7C7E85 : 0x989AA0;
+        rq(x, z, w, len, ry + (hs2(t, 7) - 0.5) * 0.06, Y, c);
+        if (hs2(t, 8) < 0.5) rq(x, z, w + 0.06, 0.05, ry, Y + 0.001, 0x6A6C72);   // 補丁的接縫
+      }
+      // 裂縫：三四段細線歪歪地接起來
+      for (let t = m0 + hs2(sd, 2) * 6; t < m1 - 1; t += 6 + hs2(sd, t + 9) * 9) {
+        if (hs2(sd, t + 3) > 0.4) continue;
+        let [x, z] = at(t, (hs2(t, 11) - 0.5) * hw * 1.6), a = ry + (hs2(t, 12) - 0.5) * 2.4;
+        for (let q = 0; q < 3 + (hs2(t, 13) < 0.5 ? 1 : 0); q++) {
+          const l = 0.25 + hs2(t, q + 14) * 0.45, cx = x + Math.sin(a) * l / 2, cz = z + Math.cos(a) * l / 2;
+          rq(cx, cz, 0.045, l, a, Y + 0.003, 0x5E6066);
+          x += Math.sin(a) * l; z += Math.cos(a) * l; a += (hs2(t, q + 20) - 0.5) * 1.2;
+          if (Math.abs((x - A.x) * -uz + (z - A.z) * ux) > hw - 0.2) break;
+        }
+      }
+      // 人孔蓋：一段一個（車道中間），外圈深、裡面格紋
+      { const t = m0 + hs2(sd, 3) * Math.max(0.5, m1 - m0), [x, z] = at(t, (hs2(sd, 4) < 0.5 ? -1 : 1) * (wide ? 1.35 : 0.5));
+        if (hs2(sd, 5) < 0.8) {
+          rq(x, z, 0.56, 0.56, ry + 0.39, Y + 0.004, 0x54565C); rq(x, z, 0.56, 0.56, ry - 0.39, Y + 0.004, 0x54565C);
+          rq(x, z, 0.42, 0.42, ry, Y + 0.006, 0x6C6E74);
+          for (let q = -1; q <= 1; q++) { rq(x + Math.sin(ry) * q * 0.12, z + Math.cos(ry) * q * 0.12, 0.38, 0.03, ry, Y + 0.008, 0x54565C); rq(x + Math.cos(ry) * q * 0.12, z - Math.sin(ry) * q * 0.12, 0.03, 0.38, ry, Y + 0.008, 0x54565C); }
+        } }
+      // 路邊水溝蓋（兩側，貼著路緣）
+      for (const side of [-1, 1]) for (let t = m0 + 1 + hs2(sd, side + 6) * 3; t < m1 - 0.5; t += 7 + hs2(sd, t) * 3) {
+        const [x, z] = at(t, side * (hw - 0.16));
+        rq(x, z, 0.24, 0.62, ry, Y + 0.004, 0x3E4046);
+        for (let q = -2; q <= 2; q++) { const [bx, bz] = at(t + q * 0.11, side * (hw - 0.16)); rq(bx, bz, 0.2, 0.03, ry, Y + 0.006, 0x70727A); }
+      }
+      // 油漬：車道中間幾塊暗暗的
+      for (let t = m0 + hs2(sd, 9) * 5; t < m1; t += 4 + hs2(sd, t + 2) * 6) {
+        if (hs2(t, sd + 1) > 0.35) continue;
+        for (const lane of wide ? [-1.35, 1.35] : [-0.55, 0.55]) { if (hs2(t, lane) < 0.5) continue; const [x, z] = at(t, lane); rq(x, z, 0.32, 0.5 + hs2(t, 2) * 0.4, ry + hs2(t, 3), Y + 0.002, 0x7A7C82); rq(x + 0.12, z + 0.1, 0.2, 0.26, ry + hs2(t, 4) * 2, Y + 0.0025, 0x74767C); }
+      }
+      // 舊城：路邊的落葉
+      if (oldReg(A.x)) for (let t = m0; t < m1; t += 0.7) { if (hs2(t, sd + 7) > 0.3) continue; const side = hs2(t, 8) < 0.5 ? -1 : 1, [x, z] = at(t, side * (hw - 0.1 - hs2(t, 9) * 0.35)); rq(x, z, 0.09, 0.07, hs2(t, 10) * 6, Y + 0.007, [0xC8783A, 0xD8A040, 0xA85A2E][Math.floor(hs2(t, 11) * 3)]); }
+      // 大道：兩側白色邊線，停車格的短線
+      if (wide) for (const side of [-1, 1]) {
+        const [x, z] = at((m0 + m1) / 2, side * (hw - 0.62)); rq(x, z, 0.06, m1 - m0, ry, Y + 0.009, 0xDCD8CC);
+        for (let t = m0 + 0.6; t < m1 - 0.4; t += 2.3) { const [px, pz] = at(t, side * (hw - 0.34)); rq(px, pz, 0.54, 0.05, ry, Y + 0.009, 0xDCD8CC); }
+      }
+      // 大道邊停的車（停車格裡），有時是一台機車
+      if (wide) for (const side of [-1, 1]) for (let t = m0 + 1.75; t < m1 - 1.2; t += 2.3) {
+        if (hs2(t * side, sd) > 0.32) continue;
+        { const [qx, qz] = at(t, side * (hw + 2.4)), P = GRID.plaza; if (qx > P.x - 0.5 && qx < P.x + GRID.BW + 0.5 && qz > P.z - 0.5 && qz < P.z + GRID.BD + 0.5) continue; }   // 廣場旁邊沒有人行道，不停車
+        const [x, z] = at(t, side * (hw - 0.4)), g = new T.Group(); g.position.set(x, 0.02, z); g.rotation.y = ry + (hs2(t, 1) < 0.5 ? 0 : Math.PI); root.add(g);
+        if (hs2(t, side + 3) < 0.25) {   // 機車
+          box(g, 0.14, 0.18, 0.62, mat(0x2A2A2E), 0, 0.02, 0); box(g, 0.2, 0.2, 0.42, mat(CARC[Math.floor(hs2(t, 4) * CARC.length)]), 0, 0.18, -0.05); box(g, 0.16, 0.06, 0.3, mat(0x3A2A22), 0, 0.38, -0.1); box(g, 0.04, 0.3, 0.04, mat(0x2A2A2E), 0, 0.18, 0.28); box(g, 0.3, 0.03, 0.03, mat(0x2A2A2E), 0, 0.48, 0.28);
+        } else {
+          const c = CARC[Math.floor(hs2(t, side + 5) * CARC.length)], M = mat(c), van = hs2(t, 6) < 0.2;
+          box(g, 0.78, van ? 0.62 : 0.36, 1.6, M, 0, 0.12, 0);
+          if (!van) { box(g, 0.68, 0.32, 0.82, M, 0, 0.48, -0.08); box(g, 0.7, 0.24, 0.66, mat(0xA8C4D4), 0, 0.51, -0.08); }
+          else box(g, 0.7, 0.22, 0.04, mat(0xA8C4D4), 0, 0.46, 0.8);
+          for (const wx of [-0.39, 0.39]) for (const wz of [-0.5, 0.5]) box(g, 0.1, 0.24, 0.26, mat(0x1E1E22), wx, 0, wz);
+          box(g, 0.6, 0.06, 0.03, mat(0xFFF2C8), 0, 0.3, 0.8);
+        }
+        parked++;
+      }
+    }
+    B.mesh(null, false);
   }
   /* ═════════ 車流：沿著街道中線開（靠右），每個路口隨機轉彎；避開諾文夜市那段街、海、沒有路的地方 ═════════ */
   const cars = [];
@@ -5032,5 +5117,8 @@
 
   N.town3d_debug = () => ({ scene, wPath, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
   N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
-    isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo };
+    isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
+    _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
+    // 除錯：畫面上某一點打到什麼（px, py 是 -1～1）
+    _pick: (px, py) => { const rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(px, py), camera); rc.layers.enableAll(); return rc.intersectObjects(scene.children, true).filter(h => h.object.type !== "Points").slice(0, 5).map(h => { const o = h.object; o.geometry.computeBoundingBox(); const ch = []; let q = o; while (q) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 60) : "")); q = q.parent; } return { p: h.point.toArray().map(v => +v.toFixed(2)), geo: o.geometry.type, size: o.geometry.boundingBox.getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)), chain: ch.join(" < ") }; }); } };
 })();
