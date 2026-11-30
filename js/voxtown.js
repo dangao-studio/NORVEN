@@ -493,12 +493,18 @@
     for (let x = -S; x < W + S; x++) for (let z = -S; z < D + S; z++) {
       if (x >= 0 && x < W && z >= 0 && z < D) continue;
       const edge = x === -S || x === W + S - 1 || z === -S || z === D + S - 1;
-      const seam = (x + 200) % 8 === 0 || (z + 200) % 8 === 0;
-      // v3.34：一塊一塊的方磚（8 格一塊）深淺不一，偶爾一塊顏色舊一點
-      const tile = hash(Math.floor((x + 200) / 8), info.seed | 0, Math.floor((z + 200) / 8));
-      const sc = tile < 0.12 ? mixC(C.side, 0x000000, 0.07) : tile > 0.9 ? mixC(C.side, 0xFFFFFF, 0.12) : C.side;
-      const spot = !edge && !seam && hash(x, z, (info.seed | 0) + 5) < 0.006;   // 口香糖漬、小水漬
-      set(x, 0, z, edge ? C.curb : C.side); set(x, 1, z, edge ? C.curb : seam ? C.seam : spot ? mixC(sc, 0x000000, 0.18) : sc);
+      // v3.34.4：跟鐘塔廣場的地磚一樣明顯：錯縫的長方磚（順著人行道方向 3 格×2 格），每塊一個色調、磚縫深，
+      // 偶爾一塊舊磚、一點青苔或污漬；舊城是灰褐色的石板
+      const along = z < 0 || z >= D, u = (along ? x : z) + 300, v = (along ? z : x) + 300;
+      const row = Math.floor(v / 2), off = row % 2 ? 1 : 0, col = Math.floor((u + off) / 3);
+      const seam = v % 2 === 0 || (u + off) % 3 === 0;
+      const base = gas ? 0xBCB2A0 : C.side, t = hash(col, info.seed | 0, row);
+      let sc = t < 0.25 ? mixC(base, 0x000000, 0.1) : t < 0.5 ? base : t < 0.75 ? mixC(base, 0xFFFFFF, 0.1) : mixC(base, 0x000000, 0.05);
+      if (t > 0.97) sc = mixC(base, 0x8A6A4A, 0.28);   // 換過的一塊
+      const moss = gas && !seam && hash(x >> 1, z >> 1, 91) < 0.04;
+      const spot = !edge && !seam && hash(x, z, (info.seed | 0) + 5) < 0.008;   // 口香糖漬、小水漬
+      set(x, 0, z, edge ? C.curb : base);
+      set(x, 1, z, edge ? C.curb : seam ? mixC(base, 0x000000, 0.24) : moss ? mixC(sc, 0x6E8A50, 0.35) : spot ? mixC(sc, 0x000000, 0.2) : sc);
     }
     const crystals = [];
     const onWalk = (x, z, i) => {

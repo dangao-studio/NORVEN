@@ -2086,7 +2086,7 @@
     const seaM = new T.MeshPhongMaterial({ color: 0x2E6E8E, emissive: 0x0E2A3A, specular: 0x2A4050, shininess: 18 });
     const sea = new T.Mesh(new T.ShapeGeometry(seaSh), seaM); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.42; sea.userData.noVox = true; sea.receiveShadow = true; root.add(sea); COAST.sea = sea;
     const bed = new T.Mesh(new T.PlaneGeometry(1800, 1800), new T.MeshBasicMaterial({ color: 0x173A4A })); bed.rotation.x = -Math.PI / 2; bed.position.set(0, -1.6, 0); bed.userData.noVox = true; root.add(bed);
-    const land = new T.Mesh(new T.ShapeGeometry(landSh), mat(0x86A462)); land.rotation.x = -Math.PI / 2; land.receiveShadow = true; land.userData.noVox = true; root.add(land);
+    const land = new T.Mesh(new T.ShapeGeometry(landSh), mat(0x62883F)); land.rotation.x = -Math.PI / 2; land.receiveShadow = true; land.userData.noVox = true; root.add(land);
     // ── 馬路：每個街區往外 ROADE 的長方形聯集起來就是整片路網 ──
     // 先把所有長方形的邊切成格子（座標壓縮），算出哪些格子是路，再一列一列合併成不重疊的路面；
     // 路的外緣（格子旁邊不是路）才鋪石頭路緣，所以不會有路緣跑到別條路中間、也不會有路面疊在一起。
@@ -2181,17 +2181,43 @@
     // 草地上的細節（v3.34.3）：深淺不一的草塊、一叢叢的草、小花、石頭、小灌木、蒲公英
     { const PROM = 4.9, RE = GRID.ROADE;
       const nearBasin = (x, z) => BASIN && x > BASIN.x0 - 14 && x < BASIN.x1 + 2 && z > BASIN.z0 - 12 && z < BASIN.z1 + 12;   // 港池邊沒有濱海步道，草地一路到岸壁
-      const grass = (x, z) => !GRID.seaAt(x, z) && GRID.coastDist(x, z) > (nearBasin(x, z) ? 1.1 : PROM)
+      const grass = (x, z) => !GRID.seaAt(x, z) && GRID.coastDist(x, z) > (nearBasin(x, z) ? 0.7 : PROM)
         && !GRID.cells.some(c => x > c.x - RE - 0.2 && x < c.x + GRID.BW + RE + 0.2 && z > c.z - RE - 0.2 && z < c.z + GRID.BD + RE + 0.2)
         && !(BASIN && x > BASIN.x0 - 1 && x < BASIN.x1 + 1 && z > BASIN.z0 - 1 && z < BASIN.z1 + 1)
-        && ![[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => GRID.onRoad(x + a, z + b));
+        && ![[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]].some(([a, b]) => GRID.onRoad(x + a, z + b));
       const x0 = GRID.minX - 14, x1 = GRID.maxX + 14, z0 = GRID.minZ - 14, z1 = GRID.maxZ + 14, st = 0.8;
+      /* 草地的格紋（v3.34.4）：跟廣場地磚、人行道磚一樣用一格一格的顏色（0.25 單位一格），不是貼圖，所以多遠看都清楚；
+       * 大塊深淺（16 格）＋中塊乾黃（8 格）＋每格跳動＋偶爾一格乾草色。同一列同色的格子併成一塊。 */
+      { const G = 0.25, TONE = [0x6A9248, 0x78A052, 0x86AC5C];
+        const vn = (x, z, s2, sd) => { const gx = Math.floor(x / s2), gz = Math.floor(z / s2), fx = x / s2 - gx, fz = z / s2 - gz, a = hs2(gx + sd, gz), b = hs2(gx + 1 + sd, gz), c = hs2(gx + sd, gz + 1), d = hs2(gx + 1 + sd, gz + 1), ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz); return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz; };
+        const mixh = (a, b, k) => { const r = (a >> 16) & 255, g = (a >> 8) & 255, bl = a & 255; return (Math.round(r + (((b >> 16) & 255) - r) * k) << 16) | (Math.round(g + (((b >> 8) & 255) - g) * k) << 8) | Math.round(bl + ((b & 255) - bl) * k); };
+        const colAt = (i, j) => { const n = vn(i, j, 16, 3), m = vn(i, j, 8, 7), h = hs2(i * 1.37, j * 2.11); let c = TONE[n < 0.38 ? 0 : n < 0.68 ? 1 : 2];
+          if (m < 0.2) c = mixh(c, 0xA0A058, 0.45); return h < 0.28 ? mixh(c, 0, 0.14) : h > 0.8 ? mixh(c, 0xFFFFFF, 0.12) : h > 0.75 ? mixh(c, 0xC8B868, 0.35) : c; };
+        for (let cz = Math.floor(z0); cz < z1; cz++) for (let cx = Math.floor(x0); cx < x1; cx++) {
+          // 先用 1×1 的大格判斷：整格都不是草就跳過；邊上的格子再一小格一小格看
+          const c4 = [[cx + 0.5, cz + 0.5], [cx + 0.05, cz + 0.05], [cx + 0.95, cz + 0.05], [cx + 0.05, cz + 0.95], [cx + 0.95, cz + 0.95]];
+          if (GRID.coastDist(cx + 0.5, cz + 0.5) > 13) continue;
+          const ok = c4.map(([x, z]) => grass(x, z)), all = ok.every(Boolean);
+          if (!ok.some(Boolean)) continue;
+          for (let q = 0; q < 4; q++) {
+            const j = Math.round(cz / G) + q, z = j * G;
+            let run = null;
+            const flush = () => { if (run) { Bg.quad([run.a, z], [run.a, z + G], [run.b, z + G], [run.b, z], 0.003, run.c); run = null; } };
+            for (let p2 = 0; p2 < 4; p2++) {
+              const i = Math.round(cx / G) + p2, x = i * G;
+              if (!all && !grass(x + G / 2, z + G / 2)) { flush(); continue; }
+              const c = colAt(i, j);
+              if (run && run.c === c) run.b = x + G; else { flush(); run = { a: x, b: x + G, c }; }
+            }
+            flush();
+          }
+        } }
       for (let gz = z0; gz < z1; gz += st) for (let gx = x0; gx < x1; gx += st) {
         const x = gx + (hs2(gx, gz) - 0.5) * st * 0.8, z = gz + (hs2(gz, gx) - 0.5) * st * 0.8;
         if (GRID.coastDist(x, z) > 12) continue;   // 城外的田那邊不做
         if (!grass(x, z)) continue;
         const h = hs2(x * 3.1, z * 1.7);
-        if (h < 0.1) { const c = h < 0.05 ? 0x7E9E58 : 0x8EAC64; for (let q = 0; q < 3; q++) { const cx = x + (hs2(x, q + 30) - 0.5) * 0.7, cz = z + (hs2(z, q + 30) - 0.5) * 0.7, w = 0.3 + hs2(q, x) * 0.4, d = 0.3 + hs2(q, z) * 0.4; Bg.quad([cx - w, cz - d], [cx - w, cz + d], [cx + w, cz + d], [cx + w, cz - d], 0.004 + q * 0.0005, c); } }   // 深淺不一的草塊（三塊疊成不規則的形狀）
+        if (h < 0.1) { /* 草的深淺交給貼圖（grassTex） */ }
         else if (h < 0.5) { for (let q = 0; q < 3; q++) { const ox = (hs2(x, q) - 0.5) * 0.3, oz = (hs2(z, q) - 0.5) * 0.3; B.box(0.06, 0.08 + hs2(q, x) * 0.1, 0.06, x + ox, 0, z + oz, 0, q % 2 ? 0x5E8A44 : 0x76A456); } }   // 一叢草
         else if (h < 0.56) { for (let q = 0; q < 4; q++) { const ox = (hs2(x, q + 5) - 0.5) * 0.4, oz = (hs2(z, q + 5) - 0.5) * 0.4; B.box(0.03, 0.12, 0.03, x + ox, 0, z + oz, 0, 0x4E7A3A); B.box(0.08, 0.06, 0.08, x + ox, 0.12, z + oz, 0, [0xF07A9A, 0xF4D35E, 0xFFFFFF, 0xC88EE8][Math.floor(hs2(x, z + q) * 4)]); } }   // 小花
         else if (h < 0.58) { B.box(0.3, 0.14, 0.24, x, 0, z, hs2(x, 1) * 3, 0x8A8C88); B.box(0.16, 0.1, 0.14, x + 0.18, 0, z + 0.1, hs2(z, 1) * 3, 0x9A9C96); }   // 石頭
@@ -5174,7 +5200,7 @@
     _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
     _plats: () => PLATS.map(q => ({ id: q.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), hw: +q.hw.toFixed(1), hd: +q.hd.toFixed(1) })),
     _edges: () => roadNet ? roadNet.list.flatMap(A => A.out.filter(B => A.x < B.x || (A.x === B.x && A.z < B.z)).map(B => [A.x, A.z, B.x, B.z])) : [],
-    _probe: (x, z) => { const rc = new T.Raycaster(new T.Vector3(x, 40, z), new T.Vector3(0, -1, 0)); rc.camera = camera; rc.layers.enableAll(); const h = rc.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && !(h.object.material && (h.object.material.transparent || h.object.material.colorWrite === false))); if (!h) return null; const o = h.object; let c = null; if (o.geometry.attributes.color && h.face) { const ca = o.geometry.attributes.color; c = [ca.getX(h.face.a), ca.getY(h.face.a), ca.getZ(h.face.a)].map(v => Math.round(v * 255)); } else if (o.material && o.material.color) c = o.material.color.getHexString(); const ch = []; let q = o; while (q && ch.length < 4) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 50) : "")); q = q.parent; } return { y: +h.point.y.toFixed(3), c, chain: ch.join("<") }; },
+    _probe: (x, z) => { const rc = new T.Raycaster(new T.Vector3(x, 40, z), new T.Vector3(0, -1, 0)); rc.camera = camera; rc.layers.enableAll(); const h = rc.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && !(h.object.material && (h.object.material.transparent || h.object.material.colorWrite === false))); if (!h) return null; const o = h.object; let c = null; if (o.geometry.attributes.color && h.face) { const ca = o.geometry.attributes.color; c = [ca.getX(h.face.a), ca.getY(h.face.a), ca.getZ(h.face.a)].map(v => Math.round(v * 255)); } else if (o.material && o.material.color) c = o.material.color.getHexString(); const ch = []; let q = o; while (q && ch.length < 4) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 50) : "")); q = q.parent; } return { y: +h.point.y.toFixed(3), c, chain: ch.join("<"), mt: o.material && o.material.type, map: !!(o.material && o.material.map), vc: !!(o.material && o.material.vertexColors), nv: o.geometry.attributes.position.count, name: o.name, uv: o.geometry.attributes.uv ? [o.geometry.attributes.uv.getX(0), o.geometry.attributes.uv.getY(0), o.geometry.attributes.uv.getX(5), o.geometry.attributes.uv.getY(5)].map(v => +v.toFixed(2)) : null, rep: o.material && o.material.map ? [o.material.map.repeat.x, o.material.map.image && o.material.map.image.width] : null }; },
     // 除錯：畫面上某一點打到什麼（px, py 是 -1～1）
     _pick: (px, py) => { const rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(px, py), camera); rc.layers.enableAll(); return rc.intersectObjects(scene.children, true).filter(h => h.object.type !== "Points").slice(0, 5).map(h => { const o = h.object; o.geometry.computeBoundingBox(); const ch = []; let q = o; while (q) { ch.push(q.type + (q.userData && Object.keys(q.userData).length ? JSON.stringify(q.userData).slice(0, 60) : "")); q = q.parent; } return { p: h.point.toArray().map(v => +v.toFixed(2)), geo: o.geometry.type, size: o.geometry.boundingBox.getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)), chain: ch.join(" < ") }; }); } };
 })();
