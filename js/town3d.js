@@ -1486,7 +1486,7 @@
         }
       } else if (N.voxCity) {
         // 遠處：高畫質用同一套房子的省略版，一般畫質維持簡化方塊
-        const r = HQ() && N.voxCity.block ? N.voxCity.block(T, { key: c.key, seed: hashStr(c.i + ":" + c.j), lite: true }) : N.voxCity.farBlock(T, { key: c.key, seed: hashStr(c.i + ":" + c.j) });
+        const r = HQ() && N.voxCity.block ? N.voxCity.block(T, { key: c.key, seed: hashStr(c.i + ":" + c.j), lite: true, tex: true }) : N.voxCity.farBlock(T, { key: c.key, seed: hashStr(c.i + ":" + c.j) });
         r.group.position.set(c.x, VOXY, c.z); root.add(r.group);
         // 外圈也要有人行道（島變小之後走得到，第一人稱看得到）
         if (N.voxTown) { const reg = c.key.replace(/\d+$/, ""), regP = c.key === "outer1" ? "pero" : c.key === "outer2" ? "other" : reg; const sw = N.voxTown.block(T, 14.6, 21.6, { reg: regP, seed: c.i * 7 + c.j * 13, winMat, lampMat, crystal: false }); const g = new T.Group(); g.position.set(c.x - 0.3, VOXY, c.z - 0.3); sw.meshes.forEach(m => g.add(m)); root.add(g); sw.lamps.forEach(([x, z]) => lampSpots.push([c.x - 0.3 + x, c.z - 0.3 + z])); }
@@ -2060,6 +2060,8 @@
         }
       },
       quad(a, b, c2, d2, y, c) {   // 平放的四邊形（逆時針，從上面看）
+        // 順序反了就翻過來（不然面朝下、從上面看不到：濱海步道一直是這樣不見的，v3.34.8）
+        if ((b[0] - a[0]) * (c2[1] - a[1]) - (b[1] - a[1]) * (c2[0] - a[0]) > 0) { const t = b; b = d2; d2 = t; }
         col.set(c);
         for (const p of [a, b, c2, a, c2, d2]) { P.push(p[0], y, p[1]); Nm.push(0, 1, 0); Cl.push(col.r, col.g, col.b); }
       },
@@ -2152,8 +2154,7 @@
       }
       // 濱海步道（方磚，兩色交錯）
       const p0 = [ax + nx * 0.6, az + nz * 0.6], p1 = [bx + nx * 0.6, bz + nz * 0.6], p2 = [bx + nx * PW, bz + nz * PW], p3 = [ax + nx * PW, az + nz * PW];
-      Bg.quad(p0, p3, p2, p1, 0.06, PROM[Math.floor(acc / 1.6) % 2]);
-      Bg.quad([p3[0] - nx * 0.25, p3[1] - nz * 0.25], [p3[0], p3[1]], [p2[0], p2[1]], [p2[0] - nx * 0.25, p2[1] - nz * 0.25], 0.075, 0xA89C88);
+      // 步道的地面改在後面跟草地一起一格一格鋪（v3.34.8；原本這裡的四邊形面朝下，一直看不到）
       acc += L;
       // 路燈（步道內側）
       lampAcc += L;
@@ -2186,6 +2187,15 @@
         && !(BASIN && x > BASIN.x0 - 1 && x < BASIN.x1 + 1 && z > BASIN.z0 - 1 && z < BASIN.z1 + 1)
         && ![[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]].some(([a, b]) => GRID.onRoad(x + a, z + b));
       const x0 = GRID.minX - 14, x1 = GRID.maxX + 14, z0 = GRID.minZ - 14, z1 = GRID.maxZ + 14, st = 0.8;
+      // 地面分區（v3.34.8）：濱海步道（岸線往內 0.55～4.4，方磚）、步道邊石（到 4.75）、草地；港池邊沒有步道
+      const zone = (x, z) => {
+        if (GRID.seaAt(x, z) || (BASIN && x > BASIN.x0 - 1 && x < BASIN.x1 + 1 && z > BASIN.z0 - 1 && z < BASIN.z1 + 1)) return 0;
+        if (GRID.cells.some(c => x > c.x - RE - 0.2 && x < c.x + GRID.BW + RE + 0.2 && z > c.z - RE - 0.2 && z < c.z + GRID.BD + RE + 0.2)) return 0;
+        if (GRID.onRoad(x, z)) return 0;
+        const cd = GRID.coastDist(x, z);
+        if (nearBasin(x, z)) return cd > 0.7 ? 3 : 0;
+        return cd <= 0.55 ? 0 : cd < 4.4 ? 1 : cd < 4.75 ? 2 : 3;
+      };
       /* 草地的格紋（v3.34.4）：跟廣場地磚、人行道磚一樣用一格一格的顏色（0.25 單位一格），不是貼圖，所以多遠看都清楚；
        * 大塊深淺（16 格）＋中塊乾黃（8 格）＋每格跳動＋偶爾一格乾草色。同一列同色的格子併成一塊。 */
       { const G = 0.25, TONE = [0x6A9248, 0x78A052, 0x86AC5C];
@@ -2193,20 +2203,26 @@
         const mixh = (a, b, k) => { const r = (a >> 16) & 255, g = (a >> 8) & 255, bl = a & 255; return (Math.round(r + (((b >> 16) & 255) - r) * k) << 16) | (Math.round(g + (((b >> 8) & 255) - g) * k) << 8) | Math.round(bl + ((b & 255) - bl) * k); };
         const colAt = (i, j) => { const n = vn(i, j, 16, 3), m = vn(i, j, 8, 7), h = hs2(i * 1.37, j * 2.11); let c = TONE[n < 0.38 ? 0 : n < 0.68 ? 1 : 2];
           if (m < 0.2) c = mixh(c, 0xA0A058, 0.45); return h < 0.28 ? mixh(c, 0, 0.14) : h > 0.8 ? mixh(c, 0xFFFFFF, 0.12) : h > 0.75 ? mixh(c, 0xC8B868, 0.35) : c; };
+        // 步道方磚：3×2 格一塊、錯縫，每塊四種色調、磚縫深，偶爾一塊青苔或換過的磚（跟鐘塔廣場同樣的強度）
+        const promAt = (i, j) => { const row = Math.floor(j / 2), off = row % 2 ? 1 : 0;
+          if (j % 2 === 0 || (i + off) % 3 === 0) return 0xA89C86;
+          const t = hs2(Math.floor((i + off) / 3) * 1.3, row * 2.7);
+          return t < 0.04 ? 0x9AA078 : t > 0.97 ? 0xB89A78 : t < 0.3 ? 0xC4B8A0 : t < 0.6 ? 0xCFC3AC : t < 0.85 ? 0xD8CCB6 : 0xBEB29A; };
+        const colOf = (zn, i, j) => zn === 1 ? promAt(i, j) : zn === 2 ? ((i + j) % 4 === 0 ? 0x988C78 : 0xA89C88) : colAt(i, j);
         for (let cz = Math.floor(z0); cz < z1; cz++) for (let cx = Math.floor(x0); cx < x1; cx++) {
           // 先用 1×1 的大格判斷：整格都不是草就跳過；邊上的格子再一小格一小格看
           const c4 = [[cx + 0.5, cz + 0.5], [cx + 0.05, cz + 0.05], [cx + 0.95, cz + 0.05], [cx + 0.05, cz + 0.95], [cx + 0.95, cz + 0.95]];
-          if (GRID.coastDist(cx + 0.5, cz + 0.5) > 13) continue;
-          const ok = c4.map(([x, z]) => grass(x, z)), all = ok.every(Boolean);
-          if (!ok.some(Boolean)) continue;
+          const zs = c4.map(([x, z]) => zone(x, z)), all = zs.every(v => v === zs[0]) ? zs[0] : -1;
+          if (!zs.some(Boolean)) continue;
           for (let q = 0; q < 4; q++) {
             const j = Math.round(cz / G) + q, z = j * G;
             let run = null;
             const flush = () => { if (run) { Bg.quad([run.a, z], [run.a, z + G], [run.b, z + G], [run.b, z], 0.003, run.c); run = null; } };
             for (let p2 = 0; p2 < 4; p2++) {
               const i = Math.round(cx / G) + p2, x = i * G;
-              if (!all && !grass(x + G / 2, z + G / 2)) { flush(); continue; }
-              const c = colAt(i, j);
+              const zn = all >= 0 ? all : zone(x + G / 2, z + G / 2);
+              if (!zn) { flush(); continue; }
+              const c = colOf(zn, i, j);
               if (run && run.c === c) run.b = x + G; else { flush(); run = { a: x, b: x + G, c }; }
             }
             flush();
@@ -2214,7 +2230,6 @@
         } }
       for (let gz = z0; gz < z1; gz += st) for (let gx = x0; gx < x1; gx += st) {
         const x = gx + (hs2(gx, gz) - 0.5) * st * 0.8, z = gz + (hs2(gz, gx) - 0.5) * st * 0.8;
-        if (GRID.coastDist(x, z) > 12) continue;   // 城外的田那邊不做
         if (!grass(x, z)) continue;
         const h = hs2(x * 3.1, z * 1.7);
         if (h < 0.1) { /* 草的深淺交給貼圖（grassTex） */ }
@@ -5197,6 +5212,8 @@
     _fly: (x, z, d) => flyTo(x, z, d || 18),
     _asph: (x, z) => ASPH ? ASPH(x, z) : null,
     _onroad: (x, z) => GRID.onRoad(x, z),
+    _cd: (x, z) => GRID.coastDist(x, z),
+    _far: () => GRID.cells.filter(c => c.kind === "far").map(c => [c.x + 7, c.z + 10]),
     _loc: id => { const out = []; scene.traverse(o => { if (o.userData && o.userData.loc === id) { let n = 0; o.traverse(q => { if (q.isMesh) n += q.geometry.attributes.position.count; }); out.push({ p: o.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), vis: o.visible, ch: o.children.length, n }); } }); return { out, cam: [cam.tx, cam.tz, cam.dist].map(v => v && +v.toFixed(1)) }; },
     _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
     _plats: () => PLATS.map(q => ({ id: q.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), hw: +q.hw.toFixed(1), hd: +q.hd.toFixed(1) })),
