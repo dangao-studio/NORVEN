@@ -199,8 +199,8 @@
     E: (p) => (x, y, z) => {
       const u = x + z;
       // 省略版（手機、遠處）：只做大塊的（8 格一塊，網格合併得起來）：水漬、新灰泥、靠地面髒一點
-      if (LITE) { const bl = H(u >> 2, y >> 2, 17); let c = bl < 0.3 ? mix(p.wall, 0x6A6458, 0.14) : bl > 0.8 ? mix(p.wall, 0xFFFFFF, 0.1) : p.wall; return y < 8 ? mix(c, 0x5A5448, 0.12) : c; }
-      const blot = H(u >> 3, y >> 3, 17), fine = H(u >> 1, y >> 1, 23);
+      if (LITE && !TEXL) { const bl = H(u >> 2, y >> 2, 17); let c = bl < 0.3 ? mix(p.wall, 0x6A6458, 0.14) : bl > 0.8 ? mix(p.wall, 0xFFFFFF, 0.1) : p.wall; return y < 8 ? mix(c, 0x5A5448, 0.12) : c; }
+      const blot = H(u >> 3, y >> 3, 17), fine = TEXL ? H(u >> 2, y >> 2, 23) : H(u >> 1, y >> 1, 23);   // 遠處的細斑用 4 格（三角形少一半以上）
       // 露出來的紅磚（灰泥掉了一塊）
       if (blot < 0.035 && y > 6) { const row = y >> 1, off = row % 2 ? 2 : 0; return (y % 2 === 0 || (u + off) % 4 === 0) ? mix(p.wall, 0x8A8070, 0.4) : mix(0xA05A40, 0x000000, H(u >> 2, row, 5) < 0.4 ? 0.12 : 0); }
       let c = p.wall;
@@ -233,7 +233,7 @@
     Y: (p) => (x, y, z) => {
       if (x % 9 === 0 || y % 10 === 0) return 0x3E424A;
       const base = p.wall || 0x5E626C;
-      if (LITE) { const q = H(x / 9 | 0, y / 10 | 0, z & 3); return q < 0.33 ? mix(base, 0x000000, 0.08) : q > 0.7 ? mix(base, 0xFFFFFF, 0.07) : base; }
+      if (LITE && !TEXL) { const q = H(x / 9 | 0, y / 10 | 0, z & 3); return q < 0.33 ? mix(base, 0x000000, 0.08) : q > 0.7 ? mix(base, 0xFFFFFF, 0.07) : base; }
       const pt = H(x / 9 | 0, y / 10 | 0, z & 3), rust = H(x >> 1, 0, z) < 0.1 && H(x, y >> 3, 1) < 0.5;
       let c = pt < 0.33 ? mix(base, 0x000000, 0.08) : pt > 0.7 ? mix(base, 0xFFFFFF, 0.07) : base;
       if (y % 10 > 6 && H(x, y / 10 | 0, 7) < 0.3) c = mix(c, 0x2A2C30, 0.18);   // 接縫下面的雨痕
@@ -259,7 +259,7 @@
   }
 
   /* ── 側牆和背面：窗、水管、冷氣、晾衣竿、陽台、鐵梯（LITE＝遠處用的省略版，只留窗） ── */
-  let LITE = false;
+  let LITE = false, TEXL = false;   // TEXL：省略版但牆面、屋瓦用完整紋理（電腦高畫質的遠處街區）
   const SIDEWIN = {
     E: (p) => ({ fr: p.frame || 0xF8F4EC, gl: 0xF0D8A0, w: 8, h: 11, grid: (i, j) => i === 4 || j === 6 }),
     C: () => ({ fr: 0x6A2418, gl: 0xF4D8A0, w: 8, h: 10, grid: (i, j) => i % 3 === 0 || j % 3 === 0 }),
@@ -578,7 +578,7 @@
   }
   function roof(G, b, fl, st, p, under) {
     const gW = st === "E" ? WALL.E(p) : st === "C" ? WALL.C(Object.assign({}, p, { wall: p.wall && st === "C" ? p.wall : 0x6E747C }), { x0: -1e9, x1: 1e9, z0: 0, z1: 0 }) : null;
-    const gableWall = (x, y, z) => gW ? gW(x, y, z) : (LITE ? 0xEEE6D6 : H((x + z) >> 1, y >> 1, 31) < 0.25 ? 0xE2D8C6 : 0xEEE6D6);
+    const gableWall = (x, y, z) => gW ? gW(x, y, z) : (LITE && !TEXL ? 0xEEE6D6 : H((x + z) >> 1, y >> 1, 31) < 0.25 ? 0xE2D8C6 : 0xEEE6D6);
     let { x0, x1, z0, z1 } = b;
     if (under && under !== st && fl > 1) { x0++; x1--; z0++; z1--; }
     const Ht = fl * FH, d = z1 - z0;
@@ -607,7 +607,7 @@
         const lift = st === "C" && (x < x0 - ov + 3 || x > x1 + ov - 4) && k < 3 ? 1 : 0;
         let c = (k % 3 === 0) ? mix(tileC, 0x000000, LITE ? 0.18 : 0.14) : tileC;   // 一排一排的瓦
         // v3.34：錯縫的瓦片接縫（每排錯開半塊）、偶爾一片顏色深淺不同、屋簷最外一排深一點
-        if (!LITE && k % 3 !== 0) {
+        if ((!LITE || TEXL) && k % 3 !== 0) {
           const off = (Math.floor(k / 3) % 2) * 3;
           if ((x - x0 + 60 + off) % 6 === 0) c = mix(tileC, 0x000000, 0.08);
           else if (st === "E" && H(x >> 1, k, x0) < 0.035) c = mix(tileC, H(x, k, 9) < 0.5 ? 0xFFFFFF : 0x000000, 0.12);
@@ -1228,8 +1228,8 @@
    * 每個街區四面都朝外臨街，中間圍出中庭。遠處的街區用省略版（LITE）樣板。 */
   const TPL = new Map(), BD = 80;
   const strHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-  function template(T, pool, w, v, lite) {
-    const key = pool + "|" + w + "|" + v + "|" + (lite ? 1 : 0);
+  function template(T, pool, w, v, lite, tex) {
+    const key = pool + "|" + w + "|" + v + "|" + (lite ? 1 : 0) + (tex ? "t" : "");
     let t = TPL.get(key);
     if (t) return t;
     const s = (strHash(pool) % 9973) * 31 + w * 7 + v * 1013;
@@ -1240,9 +1240,9 @@
     else if (hk < 0.3) fl = floorsFor(pool, 4 + Math.floor(H(s, 13, 41) * 2), s);
     else fl = floorsFor(pool, 2 + Math.floor(H(s, 1, 4) * 2.2), s);
     const G = new Box(-w / 2 - 4, w / 2 + 4, fl.length * FH + 140, -BD - 10, 18), lamps = [];
-    LITE = !!lite;
+    LITE = !!lite; TEXL = !!tex;
     const top = building(G, { x0: -w / 2, x1: w / 2, z0: -BD, z1: 0, pad: 0, door: H(s, 5, 5) < 0.5 ? 0 : null }, fl, palette(s), lamps);
-    LITE = false;
+    LITE = false; TEXL = false;
     const gs = meshBox(T, G); G.clear();
     t = { parts: gs.map(g => g && { p: g.attributes.position.array, n: g.attributes.normal.array, c: g.attributes.color.array, i: g.index.array }), lamps, top };
     gs.forEach(g => g && g.dispose());
@@ -1317,7 +1317,7 @@
       for (const [s0, s1] of segs) {
         let o = s0;
         split(s1 - s0, seed * 13 + ri + s0).forEach((w, k) => {
-          const t = template(T, pool, w, Math.floor(H(seed, ri * 17 + k + s0, 23) * NV), lite);
+          const t = template(T, pool, w, Math.floor(H(seed, ri * 17 + k + s0, 23) * NV), lite, info.tex);
           const [ox, oz] = r.at(o + w / 2);
           mg.add(t, r.rot, ox * V, oz * V);
           if (!lite) for (const [lx, lz, c] of t.lamps) { const [a, b] = rotXZ(lx, lz, r.rot); lamps.push([a + ox * V, b + oz * V, c]); }
