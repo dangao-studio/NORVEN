@@ -11,7 +11,8 @@
   function skinOf(id) { return N.skins && N.skins[id]; }
   function tex(id) {
     if (texCache[id]) return texCache[id];
-    const t = new T.TextureLoader().load("icons/skins/" + skinOf(id).f + ".png");
+    const sk = skinOf(id);
+    const t = sk.canvas ? new T.CanvasTexture(sk.canvas) : new T.TextureLoader().load("icons/skins/" + sk.f + ".png");   // NPC 的 skin 是程式畫的 canvas
     t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false;
     return (texCache[id] = t);
   }
