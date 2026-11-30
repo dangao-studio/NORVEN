@@ -3572,7 +3572,7 @@
     const st = emojiSprite("💬", 0.26); st.position.set(-0.26, 0.8, 0); st.visible = false; g.add(st);
     const ring = new T.Mesh(new T.TorusGeometry(0.28, 0.035, 6, 24), new T.MeshBasicMaterial({ color: 0xD8A75A })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; ring.visible = false; g.add(ring);
     RM.scene.add(g);
-    const ch = chibiFor(c.id, 1.3, g);   // 房間 1 單位 = 1 公尺；居民放大 1.3 倍（家具 ×1.15），在房間裡比較顯眼
+    const ch = chibiFor(c.id, 1.05, g);   // 房間 1 單位 = 1 公尺；居民 1.05 倍（約 1.7 公尺高；原本 1.3 倍太大，v3.34.1 縮小）
     if (ch) { body.visible = false; head.visible = false; }
     return { id: c.id, g, body, head, name, zz, st, ring, sh, ch, yaw: Math.PI / 4, pos: null, dest: null, pose: "stand", destPose: "stand", destY: 0, phase: Math.random() * 6 };
   }
