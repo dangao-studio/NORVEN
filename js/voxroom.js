@@ -1362,11 +1362,12 @@
   /* 戶外地面（v3.29）：大塊深淺、石板一塊一塊不同色、磚縫、草地有斑塊和小野花、柏油有補丁和裂縫 */
   const GROUND = {
     grass: (x, z, h) => {
-      const n = vnoise(x, z, 9, 11), m = vnoise(x, z, 3, 12);
-      if (h > 0.992) return pick([0xF4D35E, 0xFFFFFF, 0xF2B5C9], Math.floor(h * 1000));
-      // v3.34.4：對比加強（像廣場地磚那樣一眼看得出紋理）：三種底色差多一點、每格深淺跳動大一點、偶爾一格乾草色
-      const base = n < 0.35 ? 0x56923F : n < 0.7 ? 0x66A250 : 0x78B45E;
-      return m < 0.16 ? mix(base, 0x9AA052, 0.5) : h < 0.28 ? mix(base, 0x000000, 0.13) : h > 0.78 ? mix(base, 0xFFFFFF, 0.12) : h > 0.74 ? mix(base, 0xC8B868, 0.3) : base;
+      // v3.35.1：跟小鎮島上的草地同一套：4 格（40 公分＝小鎮 0.25 單位）一格一個色，大塊深淺＋乾黃斑＋每格跳動＋偶爾乾草色
+      if (h > 0.996) return pick([0xF4D35E, 0xFFFFFF, 0xF2B5C9], Math.floor(h * 1000));
+      const i = Math.floor(x / 4), j = Math.floor(z / 4), n = vnoise(i, j, 16, 3), m = vnoise(i, j, 8, 7), q = hashI(i, j, 9);
+      let c = n < 0.38 ? 0x6A9248 : n < 0.68 ? 0x78A052 : 0x86AC5C;
+      if (m < 0.2) c = mix(c, 0xA0A058, 0.45);
+      return q < 0.28 ? mix(c, 0x000000, 0.14) : q > 0.8 ? mix(c, 0xFFFFFF, 0.12) : q > 0.75 ? mix(c, 0xC8B868, 0.35) : c;
     },
     stone: (x, z, h) => {   // 錯縫的長方石板，每塊一個色調，縫是深灰
       const row = Math.floor(z / 3), off = row % 2 ? 2 : 0, col = Math.floor((x + off) / 4);
@@ -1375,12 +1376,12 @@
       const c = t < 0.3 ? 0xB8B0A0 : t < 0.6 ? 0xC4BCAC : t < 0.85 ? 0xACA494 : 0xA8A090;
       return moss ? mix(c, 0x6E8A50, 0.35) : h < 0.15 ? mix(c, 0x000000, 0.07) : c;
     },
-    tile: (x, z, h) => {   // 40 公分方磚，偶爾一塊深色點綴，磚縫淺灰
-      if (x % 4 === 0 || z % 4 === 0) return 0x9A9488;
-      const tx = Math.floor(x / 4), tz = Math.floor(z / 4), t = hashI(tx, tz, 31);
-      if ((tx + tz) % 5 === 0 && (tx - tz) % 3 === 0) return 0x8E7A68;
-      const c = t < 0.4 ? 0xC8C0B0 : t < 0.8 ? 0xBEB6A6 : 0xD0C8B8;
-      return h < 0.1 ? mix(c, 0x000000, 0.05) : c;
+    tile: (x, z, h) => {   // v3.35.1：跟鐘塔廣場同樣的強度：40 公分方磚、每塊四種色調、磚縫深，偶爾一塊深色點綴或青苔
+      if (x % 4 === 0 || z % 4 === 0) return 0x8E887C;
+      const tx = Math.floor(x / 4), tz = Math.floor(z / 4), t = hashI(tx, tz, 31), moss = vnoise(x, z, 7, 32) < 0.14;
+      if ((tx + tz) % 5 === 0 && (tx - tz) % 3 === 0) return 0x9A7E68;
+      const c = t < 0.3 ? 0xC8C0B0 : t < 0.6 ? 0xBAB2A2 : t < 0.85 ? 0xD2CABA : 0xAEA696;
+      return moss ? mix(c, 0x6E8A50, 0.3) : h < 0.12 ? mix(c, 0x000000, 0.07) : c;
     },
     cave: (x, z, h) => { const n = vnoise(x, z, 6, 41); const c = n < 0.3 ? 0x45414C : n < 0.65 ? 0x524E59 : 0x5C5864; return h < 0.08 ? 0x3A3842 : h > 0.95 ? mix(c, 0x6A90A8, 0.25) : c; },
     plank: (x, z, h) => z % 3 === 0 ? 0x6E4E34 : (h < 0.5 ? 0x9A7450 : 0x8E6A48),

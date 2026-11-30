@@ -2445,62 +2445,127 @@
       for (const [X, Z] of [[xa, za], [xb, zb]]) for (const sd of [-1, 1]) { B.box(0.5, 1.4, 0.5, X + px * sd * (W / 2 + 0.1), 0.1, Z + pz * sd * (W / 2 + 0.1), ry, 0xC8BEA8); B.box(0.62, 0.12, 0.62, X + px * sd * (W / 2 + 0.1), 1.5, Z + pz * sd * (W / 2 + 0.1), ry, 0xD8CEB8); B.box(0.3, 0.3, 0.3, X + px * sd * (W / 2 + 0.1), 1.62, Z + pz * sd * (W / 2 + 0.1), ry, 0xD8A840); }
     }
   }
-  /* 鐵路橋：轉運站旁的大道上方起站（樓梯塔、車擋），一路高架往東跨過城、跨海，鑽進遠方大陸的山洞。
-   * 磚石拱的高架橋、兩條鐵軌、每隔一段一根電車線桿（頂上一顆魔導水晶），海上那段橋墩比較高。一列三節的列車來回跑。 */
+  /* 鐵路橋（v3.35.1 重做）：轉運站旁的大道上方起站，一路高架往東跨過城、跨海，鑽進遠方大陸的山洞。
+   * 橋面：連續的鋼板梁（深灰、側面一條鉚釘帶和一條銅綠色飾帶），上面道碴、枕木、兩條鐵軌，兩側欄杆。
+   * 橋墩：每 9 單位一座，紅磚柱＋石座＋頂上一根石帽梁；放在大道中央分隔島上（不擋車道），遇到十字路口就前後挪開，彼此至少隔 6。
+   * 起站：南側月台（地磚、黃色警示線、長椅、站名牌、燈）、有柱子的雨棚、往下到人行道的樓梯（一階一階、扶手），樓梯下面一間小站房。
+   * 列車：三節，車身米白＋墨綠腰帶、一整排亮窗、車門、車頂空調、首尾有擋風窗和頭燈、車廂之間有連結棚、轉向架和車輪、頭車有集電弓。 */
   function railBridge() {
     const st = N.locations.find(l => /轉運站/.test(l.id)), sp = st && lots[st.id];
     const z = GRID.rowZ[0] - GRID.AW / 2, xs = sp ? sp.x - 4 : GRID.colX[2], xe = GRID.cx + GRID.RC + 132, Y = 6.2, B = Batch();
     COAST.railPiers = [];
-    const ST = [0xA8644C, 0x9A5A44, 0xB0705A], CAP = 0xD8CEB8;
-    let span = 7, s = 0;
-    for (let x = xs; x < xe; x += 0.35) {
-      const sea = GRID.seaAt(x, z), k = (x - xs) / span, f = k - Math.floor(k), pier = f < 0.12 || f > 0.88;
-      const bottom = sea ? -1.6 : 0;
-      const arch = pier ? bottom : Y - 2.4 + 1.6 * Math.sin(Math.PI * (f - 0.12) / 0.76);
-      if (pier || !sea || true) B.box(0.37, Y - Math.max(bottom, arch) - 0.4, pier ? 1.6 : 2.8, x, Math.max(bottom, arch), z, Math.PI / 2, ST[Math.floor(hs2(x, 2) * 3)], true);
-      B.box(0.37, 0.4, 3.2, x, Y - 0.4, z, Math.PI / 2, 0x6A6E74);
-      B.box(0.37, 0.08, 3.4, x, Y, z, Math.PI / 2, CAP);
-      // 道碴＋鐵軌
-      B.box(0.37, 0.1, 2.2, x, Y + 0.08, z, Math.PI / 2, 0x5A5650);
-      for (const o of [-0.5, 0.5]) B.box(0.37, 0.09, 0.09, x, Y + 0.18, z + o, Math.PI / 2, 0x8A8E96);
-      if (Math.floor((x - xs) / 0.35) % 3 === 0) B.box(0.14, 0.05, 1.5, x, Y + 0.17, z, 0, 0x6A4A30);
-      // 兩側的矮欄
-      for (const o of [-1.55, 1.55]) B.box(0.37, 0.35, 0.12, x, Y + 0.08, z + o, Math.PI / 2, 0x5A5E66);
-      if (pier && Math.abs(f - (f < 0.5 ? 0 : 1)) < 0.02 && !sea) COAST.railPiers.push([x, z]);
+    const BRICK = [0xA8644C, 0x9A5A44, 0xB0705A], STONE = 0xC8BEA8, STEEL = 0x4A5058, STEELD = 0x3A3F46, COP = 0x4E8A80;
+    const DW = 3.4, GH = 0.9;   // 橋面寬、鋼梁高
+    // ── 橋面（一段一段 6 單位長的梁，接縫處一條深色） ──
+    for (let x = xs; x < xe; x += 6) {
+      const L = Math.min(6, xe - x), cx = x + L / 2;
+      B.box(L - 0.04, GH, DW, cx, Y - GH, z, 0, STEEL);
+      for (const sd of [-1, 1]) {
+        B.box(L - 0.04, 0.12, 0.06, cx, Y - 0.32, z + sd * (DW / 2 + 0.01), 0, COP);   // 飾帶
+        for (let q = 0.4; q < L - 0.2; q += 0.75) B.box(0.1, GH - 0.1, 0.06, x + q, Y - GH + 0.05, z + sd * (DW / 2 + 0.01), 0, STEELD);   // 加勁板
+      }
+      B.box(L - 0.04, 0.1, DW + 0.2, cx, Y, z, 0, 0x6A6E74);   // 橋面板
+    }
+    // 道碴、枕木、鐵軌、欄杆（連續的長條）
+    const TL = xe - xs, TC = (xs + xe) / 2;
+    B.box(TL, 0.12, 2.3, TC, Y + 0.1, z, 0, 0x6A645A);
+    for (let x = xs + 0.3; x < xe; x += 0.6) B.box(0.22, 0.06, 1.7, x, Y + 0.22, z, 0, 0x5A4232);
+    for (const o of [-0.52, 0.52]) { B.box(TL, 0.08, 0.1, TC, Y + 0.28, z + o, 0, 0x9AA0A8); B.box(TL, 0.03, 0.06, TC, Y + 0.36, z + o, 0, 0xC8CCD2); }
+    for (const sd of [-1, 1]) {
+      B.box(TL, 0.08, 0.08, TC, Y + 0.85, z + sd * (DW / 2 - 0.05), 0, 0x3A3E46);
+      B.box(TL, 0.06, 0.06, TC, Y + 0.45, z + sd * (DW / 2 - 0.05), 0, 0x3A3E46);
+      for (let x = xs; x < xe; x += 1.5) B.box(0.08, 0.85, 0.08, x, Y + 0.1, z + sd * (DW / 2 - 0.05), 0, 0x3A3E46);
+    }
+    // ── 橋墩 ──
+    const rd = (x, zz) => GRID.onRoad(x, zz) && !GRID.walkway(x, zz), off2 = GRID.AW / 2 + GRID.SIDEW + 1.5;
+    const cross = x => rd(x, z + off2) || rd(x, z - off2);   // 十字路口（街區那邊也是路）
+    const piers = [];
+    for (let x = xs + 5; x < xe - 2; x += 9) {
+      let px = null;
+      for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) { const q = x + d; if (!cross(q - 0.8) && !cross(q + 0.8) && !cross(q)) { px = q; break; } }
+      if (px == null) continue;
+      if (piers.length && px - piers[piers.length - 1] < 6) continue;
+      piers.push(px);
+    }
+    for (const px of piers) {
+      const sea = GRID.seaAt(px, z), bot = sea ? -1.8 : 0.02, top = Y - GH;
+      // 石座、紅磚柱（一層一層磚色交錯）、石帽梁
+      B.box(1.5, 0.5 + (sea ? 1.4 : 0), 1.7, px, bot, z, 0, STONE);
+      const b0 = bot + 0.5 + (sea ? 1.4 : 0), n = Math.max(1, Math.round((top - 0.5 - b0) / 0.4));
+      for (let k = 0; k < n; k++) { const h = (top - 0.5 - b0) / n; B.box(1.1, h + 0.005, 1.3, px, b0 + k * h, z, 0, BRICK[(k + Math.floor(px)) % 3]); }
+      B.box(1.3, 0.12, 1.5, px, top - 0.62, z, 0, STONE);
+      B.box(1.0, 0.5, DW + 0.4, px, top - 0.5, z, 0, STONE);
+      if (sea) B.box(0.7, 1.8, 0.7, px + 0.9, -1.8, z, Math.PI / 4, STONE);   // 海上：分水尖
+      if (!sea) COAST.railPiers.push([px, z]);
     }
     // 電車線桿＋魔導水晶（晚上會亮）
     for (let x = xs + 3; x < xe; x += 14) {
-      for (const o of [-1.7, 1.7]) B.box(0.14, 2.6, 0.14, x, Y + 0.1, z + o, 0, 0x3A3E46);
-      B.box(0.12, 0.12, 3.6, x, Y + 2.6, z, 0, 0x3A3E46);
-      const c = new T.Mesh(new T.OctahedronGeometry(0.16, 0), new T.MeshBasicMaterial({ color: 0x8AE8FF })); c.position.set(x, Y + 2.95, z); c.userData.noVox = true; root.add(c);
+      for (const o of [-1.75, 1.75]) B.box(0.14, 2.7, 0.14, x, Y + 0.1, z + o, 0, 0x3A3E46);
+      B.box(0.12, 0.12, 3.7, x, Y + 2.7, z, 0, 0x3A3E46);
+      for (const o of [-0.52, 0.52]) B.box(0.04, 0.4, 0.04, x, Y + 2.3, z + o, 0, 0x3A3E46);
+      const c = new T.Mesh(new T.OctahedronGeometry(0.16, 0), new T.MeshBasicMaterial({ color: 0x8AE8FF })); c.position.set(x, Y + 3.05, z); c.userData.noVox = true; root.add(c);
       if (!GRID.seaAt(x, z)) lampSpots.push([x, z - 1.5, 0x8AE8FF]);
     }
-    B.box(xe - xs, 0.03, 0.03, (xs + xe) / 2, Y + 2.35, z, Math.PI / 2 * 0, 0x2A2A2A);
-    // 起站：車擋、月台、樓梯塔
-    B.box(0.4, 0.7, 2.0, xs + 0.3, Y + 0.1, z, 0, 0xC8402A); B.box(0.5, 0.15, 2.2, xs + 0.3, Y + 0.8, z, 0, 0xE8B83A);
-    B.box(8, 0.3, 1.6, xs + 4.5, Y - 0.2, z + 2.4, 0, 0xB8AE9C); for (const x of [xs + 1.5, xs + 7.5]) B.box(0.14, 2.6, 0.14, x, Y + 0.1, z + 3.0, 0, 0x3A3E46); B.box(8.6, 0.12, 2.2, xs + 4.5, Y + 2.7, z + 2.6, 0, 0x3F6E73);
-    for (let q = 0; q < 16; q++) B.box(1.2, 0.18, 0.35, xs + 1 + q * 0.32 * 0, q * (Y / 16), z + 3.6 + q * 0.35 * 0 + 0.0, 0, 0x8A8E96);
-    B.box(1.4, Y, 1.4, xs + 1, 0, z + 4.4, 0, 0x9A5A44);
-    for (let q = 0; q < 14; q++) B.box(1.0, 0.2, 0.5, xs + 2.3, q * (Y / 14), z + 4.4 - 3 + q * 0.45 * 0 + (q % 2) * 0, 0, 0x8A8E96);
+    for (const o of [-0.52, 0.52]) B.box(TL, 0.03, 0.03, TC, Y + 2.3, z + o, 0, 0x2A2A2A);   // 架空線
+    // ── 起站 ──
+    const PL = 11, pz = z + DW / 2 + 1.1, pcx = xs + 0.6 + PL / 2;
+    B.box(0.5, 0.8, 1.9, xs + 0.3, Y + 0.1, z, 0, 0xC8402A); B.box(0.6, 0.16, 2.0, xs + 0.3, Y + 0.9, z, 0, 0xE8B83A);   // 車擋
+    // 月台：鋼梁托著，地磚、警示線
+    B.box(PL, 0.7, 2.2, pcx, Y - 0.6, pz, 0, STEEL);
+    for (let k = 0; k < PL / 0.5; k++) for (let m = 0; m < 4; m++) B.box(0.49, 0.06, 0.49, xs + 0.6 + 0.25 + k * 0.5, Y + 0.1, pz - 0.75 + m * 0.5, 0, ((k + m) % 2) ? 0xC8C0B0 : 0xB8B0A0);
+    B.box(PL, 0.07, 0.25, pcx, Y + 0.1, pz - 0.98, 0, 0xE8C040);
+    for (const k of [0.25, 0.75]) { const px2 = xs + 0.6 + PL * k; B.box(0.9, Y - 0.6, 0.9, px2, 0, pz + 0.3, 0, BRICK[1]); COAST.railPiers.push([px2, pz + 0.3]); }
+    // 雨棚：柱子、斜一點的屋頂、屋簷
+    for (let k = 0; k < 4; k++) B.box(0.14, 2.7, 0.14, xs + 1.6 + k * 3, Y + 0.16, pz + 0.7, 0, 0x2E3238);
+    B.box(PL - 0.6, 0.14, 2.6, pcx, Y + 2.86, pz + 0.2, 0, 0x3F6E73); B.box(PL - 0.6, 0.18, 0.08, pcx, Y + 2.7, pz - 1.1, 0, 0x2E5458);
+    // 長椅、站名牌、垃圾桶、燈
+    for (const k of [0.3, 0.7]) { const bx = xs + 0.6 + PL * k; B.box(1.2, 0.08, 0.36, bx, Y + 0.5, pz + 0.75, 0, 0x8A6A4A); B.box(1.2, 0.36, 0.06, bx, Y + 0.58, pz + 0.92, 0, 0x8A6A4A); for (const d of [-0.5, 0.5]) B.box(0.06, 0.45, 0.32, bx + d, Y + 0.16, pz + 0.75, 0, 0x2E3238); }
+    B.box(0.08, 1.9, 0.08, pcx - 0.8, Y + 0.16, pz + 0.95, 0, 0x2E3238); B.box(0.08, 1.9, 0.08, pcx + 0.8, Y + 0.16, pz + 0.95, 0, 0x2E3238); B.box(1.9, 0.5, 0.08, pcx, Y + 1.7, pz + 0.95, 0, 0x2E5A8A); B.box(1.5, 0.12, 0.09, pcx, Y + 1.9, pz + 0.95, 0, 0xF4F0E4);
+    B.box(0.3, 0.5, 0.3, xs + PL - 0.6, Y + 0.16, pz + 0.9, 0, 0x3A6A4A);
+    // 樓梯：接在月台東端，順著鐵路往東一階一階下到人行道（在人行道上，不擋車道也不擋轉運站），兩側側板和扶手
+    const steps = 22, run = 0.34, sx0 = xs + 0.6 + PL, sz = pz + 0.45, SW2 = 1.1;
+    for (let q = 0; q < steps; q++) { const y1 = (Y + 0.16) * (1 - (q + 1) / steps); B.box(run + 0.02, Y / steps + 0.03, SW2, sx0 + q * run + run / 2, y1, sz, 0, q % 2 ? 0xC4BCAC : 0xB4AC9C); }
+    for (let q = 0; q < steps; q++) { const y1 = (Y + 0.16) * (1 - (q + 1) / steps); for (const sd of [-1, 1]) { B.box(run + 0.02, 0.22, 0.08, sx0 + q * run + run / 2, y1 - 0.12, sz + sd * (SW2 / 2 + 0.04), 0, 0x3A3E46); B.box(run + 0.02, 0.05, 0.05, sx0 + q * run + run / 2, y1 + 0.95, sz + sd * (SW2 / 2 + 0.04), 0, 0x2E3238); if (q % 3 === 0) B.box(0.05, 0.95, 0.05, sx0 + q * run + run / 2, y1, sz + sd * (SW2 / 2 + 0.04), 0, 0x2E3238); } }
+    for (const k of [0.33, 0.66]) { const q = Math.floor(steps * k); B.box(0.3, (Y + 0.16) * (1 - (q + 1) / steps), 0.3, sx0 + q * run, 0, sz, 0, STEEL); COAST.railPiers.push([sx0 + q * run, sz]); }
+    // 樓梯口的站名招牌
+    B.box(0.08, 2.2, 0.08, sx0 + steps * run + 0.4, 0, sz - 0.6, 0, 0x2E3238); B.box(0.1, 0.6, 1.2, sx0 + steps * run + 0.4, 2.2, sz - 0.6, 0, 0x2E5A8A); B.box(0.11, 0.14, 0.9, sx0 + steps * run + 0.4, 2.42, sz - 0.6, 0, 0xF4F0E4);
     // 山洞口
     B.box(1.2, Y + 3.6, 6.4, xe, -1.6, z, 0, 0x6A6A64); B.box(1.4, 3.2, 3.6, xe - 0.2, Y, z, 0, 0x1A1A1E);
     B.mesh(null, true);
-    // 列車
+    // ── 列車 ──
     const tr = new T.Group(); root.add(tr);
-    const tb = Batch(), CAR = 5.2;
+    const tb = Batch(), CAR = 5.0, GAP = 0.35, W2 = 2.0, CREAM = 0xEDE6D2, GREEN = 0x2E5A4E;
     for (let q = 0; q < 3; q++) {
-      const cx = -q * (CAR + 0.3);
-      tb.box(CAR, 1.6, 2.1, cx, 0.35, 0, Math.PI / 2, q === 0 ? 0x3F6E73 : 0xE8E0CC);
-      tb.box(CAR, 0.3, 2.14, cx, 0.35, 0, Math.PI / 2, 0x2E4A50);
-      tb.box(CAR + 0.05, 0.12, 2.2, cx, 1.95, 0, Math.PI / 2, 0x5A5E66);
-      for (const w of [-1, 1]) tb.box(0.25, 0.25, 0.25, cx + w * 1.8, 0.1, 0.8, 0, 0x1E1E22), tb.box(0.25, 0.25, 0.25, cx + w * 1.8, 0.1, -0.8, 0, 0x1E1E22);
+      const cx = -q * (CAR + GAP), head = q === 0, tail = q === 2;
+      tb.box(CAR, 0.3, W2 - 0.2, cx, 0.12, 0, 0, 0x2A2C30);                      // 底盤
+      tb.box(CAR, 1.55, W2, cx, 0.42, 0, 0, CREAM);                                 // 車身
+      tb.box(CAR + 0.01, 0.28, W2 + 0.02, cx, 0.55, 0, 0, GREEN);                   // 腰帶
+      tb.box(CAR + 0.01, 0.06, W2 + 0.02, cx, 0.88, 0, 0, 0xC8A050);                // 細金線
+      tb.box(CAR - 0.1, 0.12, W2 - 0.1, cx, 1.97, 0, 0, 0xD8D2C0);                  // 車頂
+      tb.box(CAR - 0.5, 0.1, W2 - 0.5, cx, 2.09, 0, 0, 0xC8C2B0);
+      tb.box(1.2, 0.22, 0.9, cx - 0.6, 2.18, 0, 0, 0x9A9EA6);                       // 冷氣
+      for (const sd of [-1, 1]) for (const dx of [-1.4, 1.4]) tb.box(0.75, 1.3, 0.04, cx + dx, 0.5, sd * (W2 / 2 + 0.01), 0, 0x8A9098);   // 車門
+      for (const bx of [-1.7, 1.7]) {                                               // 轉向架、車輪
+        tb.box(1.3, 0.3, W2 - 0.5, cx + bx, -0.05, 0, 0, 0x26282C);
+        for (const wx of [-0.4, 0.4]) for (const sd of [-1, 1]) tb.box(0.42, 0.42, 0.1, cx + bx + wx, -0.12, sd * 0.6, 0, 0x3A3C40);
+      }
+      if (!tail) tb.box(GAP + 0.1, 1.5, 1.2, cx - CAR / 2 - GAP / 2, 0.45, 0, 0, 0x2A2C30);   // 連結棚
+      if (head || tail) {
+        const fx = head ? cx + CAR / 2 : cx - CAR / 2, sg = head ? 1 : -1;
+        tb.box(0.08, 0.7, W2 - 0.3, fx + sg * 0.03, 1.15, 0, 0, 0x1E2A34);           // 擋風窗
+        tb.box(0.06, 0.28, W2 + 0.02, fx + sg * 0.02, 0.55, 0, 0, GREEN);
+        tb.box(0.3, 0.2, W2 - 0.2, fx + sg * 0.1, 0.12, 0, 0, 0x3A3C40);             // 排障器
+      }
+      if (head) { tb.box(0.08, 0.6, 0.08, cx + 1.4, 2.19, 0, 0, 0x2A2A2E); tb.box(1.0, 0.05, 0.05, cx + 1.4, 2.78, 0, 0, 0x2A2A2E); tb.box(0.05, 0.05, 1.2, cx + 1.4, 2.8, 0, 0, 0x2A2A2E); }   // 集電弓
     }
-    tb.box(0.3, 0.9, 1.6, CAR / 2 + 0.1, 0.6, 0, 0, 0x2E3238);
     const tm = tb.mesh(); root.remove(tm); tm.matrixAutoUpdate = true; tr.add(tm);
     const wm = new T.MeshBasicMaterial({ color: 0xFFE8B0 });
-    for (let q = 0; q < 3; q++) for (const sd of [-1, 1]) { const w = new T.Mesh(new T.BoxGeometry(CAR - 1.0, 0.45, 0.04), wm); w.position.set(-q * (CAR + 0.3), 1.25, sd * 1.07); w.userData.noVox = true; tr.add(w); }
-    const head = new T.Mesh(new T.BoxGeometry(0.06, 0.25, 0.5), new T.MeshBasicMaterial({ color: 0xFFF6D0 })); head.position.set(CAR / 2 + 0.03, 0.8, 0); tr.add(head);
-    COAST.train = { g: tr, xs: xs + 3 + CAR / 2, xe: xe + 8, z, y: Y + 0.22, wm };
+    for (let q = 0; q < 3; q++) for (const sd of [-1, 1]) for (const [k, ww] of [[-2.2, 0.4], [0, 1.6], [2.2, 0.4]]) {
+      const w = new T.Mesh(new T.BoxGeometry(ww, 0.5, 0.03), wm); w.position.set(-q * (CAR + GAP) + k, 1.3, sd * (W2 / 2 + 0.015)); w.userData.noVox = true; tr.add(w);
+    }
+    const hl = new T.MeshBasicMaterial({ color: 0xFFF6D0 });
+    for (const sd of [-0.6, 0.6]) { const h = new T.Mesh(new T.BoxGeometry(0.05, 0.16, 0.24), hl); h.position.set(CAR / 2 + 0.05, 0.72, sd); tr.add(h); const t2 = new T.Mesh(new T.BoxGeometry(0.05, 0.12, 0.2), new T.MeshBasicMaterial({ color: 0xE04030 })); t2.position.set(-2 * (CAR + GAP) - CAR / 2 - 0.05, 0.72, sd); tr.add(t2); }
+    COAST.train = { g: tr, xs: xs + 1 + CAR / 2, xe: xe + 8, z, y: Y + 0.52, wm };
   }
   // 走在橋上、島上、人行道、廣場上的高度
   function groundAt(x, z) {
@@ -5367,12 +5432,14 @@
   N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
-    _fly: (x, z, d) => flyTo(x, z, d || 18),
+    _fly: (x, z, d, y) => { flyTo(x, z, d || 18); if (y) cam.fly.to.y = y; },
     _asph: (x, z) => ASPH ? ASPH(x, z) : null,
     _onroad: (x, z) => GRID.onRoad(x, z),
     _cd: (x, z) => GRID.coastDist(x, z),
     _npcs: () => NPC.list.map(n => ({ role: n.role, x: +n.pos.x.toFixed(1), z: +n.pos.z.toFixed(1), vis: n.g.visible, gy: +n.g.position.y.toFixed(2), wp: n.ch.root.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), rv: n.ch.root.visible, par: !!n.g.parent })),
     _far: () => GRID.cells.filter(c => c.kind === "far").map(c => [c.x + 7, c.z + 10]),
+    _rail: () => COAST.train ? [COAST.train.xs, COAST.train.z] : null,
+    _open: () => GRID.cells.filter(c => c.sub).map(c => [c.sub, c.x + 7, c.z + 10]),
     _loc: id => { const out = []; scene.traverse(o => { if (o.userData && o.userData.loc === id) { let n = 0; o.traverse(q => { if (q.isMesh) n += q.geometry.attributes.position.count; }); out.push({ p: o.getWorldPosition(new T.Vector3()).toArray().map(v => +v.toFixed(1)), vis: o.visible, ch: o.children.length, n }); } }); return { out, cam: [cam.tx, cam.tz, cam.dist].map(v => v && +v.toFixed(1)) }; },
     _basin: () => GRID.basin ? { x: GRID.basin.x1, z: (GRID.basin.z0 + GRID.basin.z1) / 2, cx: GRID.basin.cell.x, cz: GRID.basin.cell.z } : null,
     _plats: () => PLATS.map(q => ({ id: q.id, x: +q.x.toFixed(1), z: +q.z.toFixed(1), hw: +q.hw.toFixed(1), hd: +q.hd.toFixed(1) })),

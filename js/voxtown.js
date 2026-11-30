@@ -58,6 +58,20 @@
   const FLW = [0xF2E6E0, 0xE8504A, 0xF4C840, 0xC888E0, 0xF07AA0, 0xFFFFFF, 0xF49A40];
   const GRASS = { central: [0x6E9A3E, 0x7AA644], academy: [0x76A444, 0x6A9A3C], oldtown: [0x6A8A44, 0x748F48], outer: [0x7A9450, 0x6E8A4A], pero: [0x7AAA54, 0x88B060], other: [0x6EA048, 0x7AAA50] };
   const PAVE = { central: [0xD2C6AE, 0xC4B8A0], academy: [0xC8BCA6, 0xBCB09A], oldtown: [0xA8A090, 0x968E80], outer: [0xB4B6B0, 0xA4A6A0], pero: [0xE8D0DC, 0xD8C0D0], other: [0xC8C4B0, 0xBAB6A2] };
+  /* v3.35.1 地面紋理跟鐘塔廣場、島上草地同一個強度：
+   * 草地 2 格（0.25 單位）一格一色：大塊深淺、乾黃斑、每格跳動、偶爾乾草色；
+   * 鋪面是錯縫小石塊（2 格×1 排），每塊四種色調、偶爾一塊深色。 */
+  function vn2(x, z, s, sd) { const gx = Math.floor(x / s), gz = Math.floor(z / s), fx = x / s - gx, fz = z / s - gz, a = hash(gx, sd, gz), b = hash(gx + 1, sd, gz), c = hash(gx, sd, gz + 1), d = hash(gx + 1, sd, gz + 1), ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz); return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz; }
+  function grassAt(x, z, g) {
+    const i = x >> 1, j = z >> 1, n = vn2(i, j, 16, 3), m = vn2(i, j, 8, 7), q = hash(i, 9, j);
+    let c = n < 0.38 ? mixC(g[0], 0x000000, 0.08) : n < 0.68 ? g[0] : mixC(g[1], 0xFFFFFF, 0.08);
+    if (m < 0.2) c = mixC(c, 0xA0A058, 0.42);
+    return q < 0.28 ? mixC(c, 0x000000, 0.14) : q > 0.8 ? mixC(c, 0xFFFFFF, 0.12) : q > 0.75 ? mixC(c, 0xC8B868, 0.35) : c;
+  }
+  function paveAt(x, z, p, alongX) {
+    const u = (alongX ? x : z) + 300, v = (alongX ? z : x) + 300, off = v % 2, t = hash(Math.floor((u + off) / 2), 17, v);
+    return t < 0.25 ? mixC(p[0], 0x000000, 0.08) : t < 0.5 ? p[0] : t < 0.72 ? mixC(p[0], 0xFFFFFF, 0.1) : t < 0.9 ? p[1] : mixC(p[1], 0x000000, 0.18);
+  }
 
   /* ───── 小物件 ───── */
   function tree(x, z, h, r, tone) {
@@ -201,7 +215,7 @@
     let top = 24;
     // 地面：院子是草地，中間一條石板路通往門口
     const groundPaved = OPEN[type] && type !== "park" && type !== "river";
-    box(-26, 0, -26, 26, 1, 26, (x, y, z) => groundPaved ? (((x >> 3) + (z >> 3)) % 2 ? pave[0] : pave[1]) : (((x >> 4) + (z >> 4)) % 3 ? grass[0] : grass[1]));
+    box(-26, 0, -26, 26, 1, 26, (x, y, z) => groundPaved ? paveAt(x, z, pave, true) : grassAt(x, z, grass));
     if (!OPEN[type]) box(-3, 0, 12, 3, 1, 26, (x, y, z) => (((x >> 1) + (z >> 1)) % 2 ? pave[0] : pave[1]));
     const gas = oldtown;
     switch (type) {
@@ -493,18 +507,18 @@
     for (let x = -S; x < W + S; x++) for (let z = -S; z < D + S; z++) {
       if (x >= 0 && x < W && z >= 0 && z < D) continue;
       const edge = x === -S || x === W + S - 1 || z === -S || z === D + S - 1;
-      // v3.34.4：跟鐘塔廣場的地磚一樣明顯：錯縫的長方磚（順著人行道方向 3 格×2 格），每塊一個色調、磚縫深，
-      // 偶爾一塊舊磚、一點青苔或污漬；舊城是灰褐色的石板
+      // v3.35.1：照鐘塔廣場的石板：錯縫的小石塊（順著人行道 2 格×1 排，跟廣場石板差不多大），
+      // 每塊用廣場石板的色調，對比拉大，偶爾一塊深色（像磚縫）、青苔、換過的石塊、口香糖漬。舊城偏灰褐
       const along = z < 0 || z >= D, u = (along ? x : z) + 300, v = (along ? z : x) + 300;
-      const row = Math.floor(v / 2), off = row % 2 ? 1 : 0, col = Math.floor((u + off) / 3);
-      const seam = v % 2 === 0 || (u + off) % 3 === 0;
-      const base = gas ? 0xBCB2A0 : C.side, t = hash(col, info.seed | 0, row);
-      let sc = t < 0.25 ? mixC(base, 0x000000, 0.1) : t < 0.5 ? base : t < 0.75 ? mixC(base, 0xFFFFFF, 0.1) : mixC(base, 0x000000, 0.05);
-      if (t > 0.97) sc = mixC(base, 0x8A6A4A, 0.28);   // 換過的一塊
-      const moss = gas && !seam && hash(x >> 1, z >> 1, 91) < 0.04;
-      const spot = !edge && !seam && hash(x, z, (info.seed | 0) + 5) < 0.008;   // 口香糖漬、小水漬
+      const off = v % 2, col = Math.floor((u + off) / 2);
+      const seam = false;
+      const base = gas ? 0xB4AC9C : 0xC8C0B0, t = hash(col, info.seed | 0, v);
+      let sc = t < 0.25 ? (gas ? 0xA8A090 : 0xB4AC9C) : t < 0.5 ? base : t < 0.72 ? (gas ? 0xC0B8A8 : 0xD4CCBC) : t < 0.9 ? (gas ? 0x9C9484 : 0xA8A090) : (gas ? 0x847C70 : 0x948C80);
+      if (t > 0.985) sc = mixC(base, 0x8A6A4A, 0.25);
+      const moss = hash(x >> 2, z >> 2, 91) < (gas ? 0.08 : 0.03) && t < 0.5;
+      const spot = !edge && hash(x, z, (info.seed | 0) + 5) < 0.008;
       set(x, 0, z, edge ? C.curb : base);
-      set(x, 1, z, edge ? C.curb : seam ? mixC(base, 0x000000, 0.24) : moss ? mixC(sc, 0x6E8A50, 0.35) : spot ? mixC(sc, 0x000000, 0.2) : sc);
+      set(x, 1, z, edge ? C.curb : seam ? 0x8A8478 : moss ? mixC(sc, 0x6E8A50, 0.35) : spot ? mixC(sc, 0x000000, 0.2) : sc);
     }
     const crystals = [];
     const onWalk = (x, z, i) => {
@@ -596,7 +610,7 @@
   function filler(three, info) {
     T = three; reset();
     const lamps = [], grass = GRASS[info.reg] || GRASS.central, pave = PAVE[info.reg] || PAVE.central, k = info.seed;
-    box(-26, 0, -26, 26, 1, 26, (x, y, z) => (((x >> 4) + (z >> 4)) % 3 ? grass[0] : grass[1]));
+    box(-26, 0, -26, 26, 1, 26, (x, y, z) => grassAt(x, z, grass));
     if (info.kind === "cottage") {
       const b = building({ x0: -14, z0: -18, w: 28, d: 22, h: 15, wall: info.wall, roof: "gable", roofC: [info.roof, mixC(info.roof, 0, 0.18)], box: true, door: { h: 9 } });
       box(-3, 0, 4, 3, 1, 26, (x, y, z) => (((x >> 1) + (z >> 1)) % 2 ? pave[0] : pave[1]));
@@ -616,7 +630,7 @@
     const W = Math.round(w / V), D = Math.round(d / V), lamps = [], k = Math.abs(info.seed | 0) % 100000;
     const grass = GRASS[info.reg] || GRASS.central, pave = PAVE[info.reg] || PAVE.central, gas = info.reg === "oldtown";
     const R = n => hash(k, n, 41);
-    const paveC = (x, z) => (((x >> 2) + (z >> 2)) % 2 ? pave[0] : pave[1]);
+    const paveC = (x, z) => paveAt(x, z, pave, true);
     if (info.kind === "plaza") {
       box(0, 0, 0, W, 1, D, (x, y, z) => { const r = Math.hypot(x - W / 2, z - D / 2); return Math.abs(r - 30) < 1.5 ? C.stoneD : paveC(x, z); });
       // 中間：魔導水晶方尖碑＋一圈水池
@@ -632,7 +646,7 @@
       flowerbed(6, 6, 30, 12); flowerbed(W - 30, D - 12, W - 6, D - 6);
     } else if (info.kind === "garden") {
       // 社區菜園：一畦一畦的作物、工具小屋、稻草人、水塔
-      box(0, 0, 0, W, 1, D, (x, y, z) => grass[((x >> 4) + (z >> 4)) % 2]);
+      box(0, 0, 0, W, 1, D, (x, y, z) => grassAt(x, z, grass));
       const CROP = [[0x5A8634, 0xE8403A], [0x6A9A3C, 0xF4A040], [0x4E7A2E, 0x9A4AA8], [0x7AAA50, 0xF4D35E], [0x5E8A3A, 0x5E8A3A]];
       for (let r = 0; r < 5; r++) for (let q = 0; q < 2; q++) {
         const x0 = 8 + q * 54, z0 = 10 + r * 30, cr = CROP[(r + q + (k & 3)) % CROP.length];
@@ -650,7 +664,7 @@
       fence(0, 0, W, true); fence(0, D - 1, W - 30, true); lampPost(W >> 1, D - 4, gas, lamps);
     } else {
       // 公園：草地、彎曲的小路、池塘（小木橋）、樹、長椅、花圃
-      box(0, 0, 0, W, 1, D, (x, y, z) => grass[((x >> 3) + (z >> 3) + (hash(x >> 3, 1, z >> 3) < 0.3 ? 1 : 0)) % 2]);
+      box(0, 0, 0, W, 1, D, (x, y, z) => grassAt(x, z, grass));
       const path = z => (W >> 1) + Math.round(Math.sin(z / 23 + k) * 22);
       for (let z = 0; z < D; z++) { const c = path(z); for (let x = c - 4; x <= c + 4; x++) set(x, 0, z, paveC(x, z)); }
       for (let x = 0; x < W; x++) { const z0 = (D >> 1) + Math.round(Math.sin(x / 17 + k * 2) * 8); for (let z = z0 - 3; z <= z0 + 3; z++) set(x, 0, z, paveC(x, z)); }
