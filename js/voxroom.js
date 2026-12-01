@@ -1928,20 +1928,46 @@
       const keys = Object.keys(BIGWIN), sty = BIGWIN[th.bigStyle] || BIGWIN[keys[seed % keys.length]];
       const fc = sty.fr(th), sc = sty.solid ? sty.solid(th) : fc;
       th._wins.push(side === "L" ? { side, x: x0 * V, u0: (z0 + a0) * V, u1: (z0 + a1) * V, y0: 0, y1: h * V } : { side, z: z0 * V, u0: (x0 + a0) * V, u1: (x0 + a1) * V, y0: 0, y1: h * V });
-      const n = Math.max(1, Math.round(w / sty.pw)), edges = []; for (let q = 0; q <= n; q++) edges.push(Math.round(q * w / n));
       const at = (i, k) => side === "L" ? [x0 - k, z0 + a0 + i] : [x0 + a0 + i, z0 - k];
-      for (let q = 0; q < n; q++) for (let i = edges[q]; i < edges[q + 1]; i++) for (let j = 0; j < h; j++) {
-        const pi = i - edges[q], pw = edges[q + 1] - edges[q];
-        let m = i === w - 1 || j === h - 1 ? 1 : sty.cell(i, j, w, h, pi, pw);
-        for (let k = 1; k <= 2; k++) {
-          const [x, z] = at(i, k);
-          if (m === 0) continue;
-          if (m === 2) { if (k === 1) G.set(x, j, z, sty.glass || 0xFFE6A8, F_WIN); else G.m.delete(K(x, j, z)); }
-          else G.set(x, j, z, m === 3 ? (j % 3 === 0 ? mix(sc, 0x000000, 0.12) : sc) : m === 4 ? 0xC8A040 : (j === 0 ? mix(fc, 0x000000, 0.25) : fc), 0);
+      // v3.40.2 不要一整排：把整面切成幾組窗，組跟組之間留一段牆，有的組比較矮（窗台墊高、上面留牆）
+      // th.bigLayout：full 一整排、pairs 兩片一組、trio 中間高兩邊矮、step 一高一矮
+      const LAYS = ["pairs", "trio", "step", "pairs", "trio"], lay = th.bigLayout || LAYS[seed % LAYS.length];
+      const GAP = 4, SHORT = { b: 6, t: h - 4 };   // 矮的那種：窗台 60 公分、上面留 40 公分牆
+      const groups = [];
+      if (lay === "full") groups.push({ s: 0, e: w, b: 0, t: h });
+      else {
+        const per = lay === "pairs" ? 2 : 1, pw = sty.pw;
+        // 先算能放幾組，再平均分配，組寬 = per 片
+        const gw = per * pw, ng = Math.max(1, Math.floor((w + GAP) / (gw + GAP)));
+        const tot = ng * gw + (ng - 1) * GAP, off = Math.floor((w - tot) / 2);
+        for (let g = 0; g < ng; g++) {
+          const s0 = off + g * (gw + GAP);
+          let tall = true;
+          if (lay === "trio") tall = ng < 3 ? g % 2 === 0 : Math.abs(g - (ng - 1) / 2) < 1;
+          if (lay === "step") tall = g % 2 === 0;
+          groups.push({ s: s0, e: s0 + gw, b: tall ? 0 : SHORT.b, t: tall ? h : SHORT.t });
         }
-        if (sty.inner) sty.inner(i, j, w, h, pi, pw, (y, c) => { const [x, z] = at(i, 0); G.set(x, y, z, c, 0); }, th);
+        // 剩下的邊角太寬就把第一組、最後一組各拉寬一點，不要兩頭留一大段空牆
+        if (off > pw) { groups[0].s -= Math.min(off - 2, pw); groups[groups.length - 1].e += Math.min(off - 2, pw); }
       }
-      for (let i = -2; i < w + 2; i++) for (let d = 0; d < 6; d++) { const [x, z] = side === "L" ? [x0 + d, z0 + a0 + i] : [x0 + a0 + i, z0 + d]; out.set((x + 512) * 1024 + (z + 512), [0, h]); }
+      for (const G0 of groups) {
+        const gw = G0.e - G0.s, gh = G0.t - G0.b, n = Math.max(1, Math.round(gw / sty.pw)), edges = [];
+        for (let q = 0; q <= n; q++) edges.push(Math.round(q * gw / n));
+        for (let q = 0; q < n; q++) for (let li = edges[q]; li < edges[q + 1]; li++) for (let lj = 0; lj < gh; lj++) {
+          const i = G0.s + li, j = G0.b + lj, pi = li - edges[q], pw = edges[q + 1] - edges[q];
+          const m = li === gw - 1 || lj === gh - 1 ? 1 : sty.cell(li, lj, gw, gh, pi, pw);
+          for (let k = 1; k <= 2; k++) {
+            const [x, z] = at(i, k);
+            if (m === 0) continue;
+            if (m === 2) { if (k === 1) G.set(x, j, z, sty.glass || 0xFFE6A8, F_WIN); else G.m.delete(K(x, j, z)); }
+            else G.set(x, j, z, m === 3 ? (lj % 3 === 0 ? mix(sc, 0x000000, 0.12) : sc) : m === 4 ? 0xC8A040 : (lj === 0 ? mix(fc, 0x000000, 0.25) : fc), 0);
+          }
+          if (sty.inner) sty.inner(li, lj, gw, gh, pi, pw, (y, c) => { const [x, z] = at(i, 0); G.set(x, G0.b + y, z, c, 0); }, th);
+        }
+        // 墊高的窗：窗台往房裡凸一格
+        if (G0.b > 0) for (let li = -1; li <= gw; li++) { const [x, z] = at(G0.s + li, 0); G.set(x, G0.b - 1, z, fc, 0); }
+        for (let li = -2; li < gw + 2; li++) for (let d = 0; d < 6; d++) { const i = G0.s + li, [x, z] = side === "L" ? [x0 + d, z0 + a0 + i] : [x0 + a0 + i, z0 + d]; out.set((x + 512) * 1024 + (z + 512), [G0.b, G0.t]); }
+      }
     }
     const list = (th.windows || (() => {
       const L = [];
