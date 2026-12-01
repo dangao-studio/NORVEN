@@ -1929,44 +1929,42 @@
       const fc = sty.fr(th), sc = sty.solid ? sty.solid(th) : fc;
       th._wins.push(side === "L" ? { side, x: x0 * V, u0: (z0 + a0) * V, u1: (z0 + a1) * V, y0: 0, y1: h * V } : { side, z: z0 * V, u0: (x0 + a0) * V, u1: (x0 + a1) * V, y0: 0, y1: h * V });
       const at = (i, k) => side === "L" ? [x0 - k, z0 + a0 + i] : [x0 + a0 + i, z0 - k];
-      // v3.40.2 不要一整排：把整面切成幾組窗，組跟組之間留一段牆，有的組比較矮（窗台墊高、上面留牆）
-      // th.bigLayout：full 一整排、pairs 兩片一組、trio 中間高兩邊矮、step 一高一矮
-      const LAYS = ["pairs", "trio", "step", "pairs", "trio"], lay = th.bigLayout || LAYS[seed % LAYS.length];
-      const GAP = 4, SHORT = { b: 6, t: h - 4 };   // 矮的那種：窗台 60 公分、上面留 40 公分牆
-      const groups = [];
-      if (lay === "full") groups.push({ s: 0, e: w, b: 0, t: h });
-      else {
-        const per = lay === "pairs" ? 2 : 1, pw = sty.pw;
-        // 先算能放幾組，再平均分配，組寬 = per 片
-        const gw = per * pw, ng = Math.max(1, Math.floor((w + GAP) / (gw + GAP)));
-        const tot = ng * gw + (ng - 1) * GAP, off = Math.floor((w - tot) / 2);
-        for (let g = 0; g < ng; g++) {
-          const s0 = off + g * (gw + GAP);
-          let tall = true;
-          if (lay === "trio") tall = ng < 3 ? g % 2 === 0 : Math.abs(g - (ng - 1) / 2) < 1;
-          if (lay === "step") tall = g % 2 === 0;
-          groups.push({ s: s0, e: s0 + gw, b: tall ? 0 : SHORT.b, t: tall ? h : SHORT.t });
-        }
-        // 剩下的邊角太寬就把第一組、最後一組各拉寬一點，不要兩頭留一大段空牆
-        if (off > pw) { groups[0].s -= Math.min(off - 2, pw); groups[groups.length - 1].e += Math.min(off - 2, pw); }
+      // v3.40.2 不要一整排：有的分組留一段牆，有的是同一扇窗裡幾片比較矮（窗台墊高、上面留牆，框連在一起）
+      // th.bigLayout：full 一整排、pairs 兩片一組留空隙、trio 中間高兩邊矮（連在一起）、step 一高一矮（連在一起）、mid 兩頭高中間矮
+      const LAYS = ["step", "trio", "pairs", "mid", "trio"], lay = th.bigLayout || LAYS[seed % LAYS.length];
+      const GAP = 4, SHORT = { b: 6, t: h - 4 };   // 矮的那片：窗台 60 公分、上面留 40 公分牆
+      const groups = [], np = Math.max(2, Math.round(w / sty.pw));
+      if (lay === "pairs") {
+        const gw = 2 * sty.pw, ng = Math.max(1, Math.floor((w + GAP) / (gw + GAP))), tot = ng * gw + (ng - 1) * GAP, off = Math.floor((w - tot) / 2);
+        for (let g = 0; g < ng; g++) { const s0 = off + g * (gw + GAP); groups.push({ s: s0, e: s0 + gw, hq: () => ({ b: 0, t: h }) }); }
+        if (off > sty.pw) { groups[0].s -= Math.min(off - 2, sty.pw); groups[groups.length - 1].e += Math.min(off - 2, sty.pw); }
+      } else {
+        const tallOf = q => lay === "full" ? true : lay === "step" ? q % 2 === 0 : lay === "trio" ? Math.abs(q - (np - 1) / 2) < Math.max(1, np / 4) : lay === "mid" ? (q === 0 || q === np - 1) : true;
+        groups.push({ s: 0, e: w, n: np, hq: q => tallOf(q) ? { b: 0, t: h } : SHORT });
       }
       for (const G0 of groups) {
-        const gw = G0.e - G0.s, gh = G0.t - G0.b, n = Math.max(1, Math.round(gw / sty.pw)), edges = [];
+        const gw = G0.e - G0.s, n = G0.n || Math.max(1, Math.round(gw / sty.pw)), edges = [];
         for (let q = 0; q <= n; q++) edges.push(Math.round(q * gw / n));
-        for (let q = 0; q < n; q++) for (let li = edges[q]; li < edges[q + 1]; li++) for (let lj = 0; lj < gh; lj++) {
-          const i = G0.s + li, j = G0.b + lj, pi = li - edges[q], pw = edges[q + 1] - edges[q];
-          const m = li === gw - 1 || lj === gh - 1 ? 1 : sty.cell(li, lj, gw, gh, pi, pw);
-          for (let k = 1; k <= 2; k++) {
-            const [x, z] = at(i, k);
-            if (m === 0) continue;
-            if (m === 2) { if (k === 1) G.set(x, j, z, sty.glass || 0xFFE6A8, F_WIN); else G.m.delete(K(x, j, z)); }
-            else G.set(x, j, z, m === 3 ? (lj % 3 === 0 ? mix(sc, 0x000000, 0.12) : sc) : m === 4 ? 0xC8A040 : (lj === 0 ? mix(fc, 0x000000, 0.25) : fc), 0);
+        const H0 = []; for (let q = 0; q < n; q++) H0.push(G0.hq(q));
+        for (let q = 0; q < n; q++) {
+          const { b, t } = H0[q], gh = t - b, pw = edges[q + 1] - edges[q];
+          for (let li = edges[q]; li < edges[q + 1]; li++) for (let lj = 0; lj < gh; lj++) {
+            const i = G0.s + li, j = b + lj, pi = li - edges[q];
+            const m = li === gw - 1 || lj === gh - 1 ? 1 : sty.cell(li, lj, gw, gh, pi, pw);
+            for (let k = 1; k <= 2; k++) {
+              const [x, z] = at(i, k);
+              if (m === 0) continue;
+              if (m === 2) { if (k === 1) G.set(x, j, z, sty.glass || 0xFFE6A8, F_WIN); else G.m.delete(K(x, j, z)); }
+              else G.set(x, j, z, m === 3 ? (lj % 3 === 0 ? mix(sc, 0x000000, 0.12) : sc) : m === 4 ? 0xC8A040 : (lj === 0 ? mix(fc, 0x000000, 0.25) : fc), 0);
+            }
+            if (sty.inner) sty.inner(li, lj, gw, gh, pi, pw, (y, c) => { const [x, z] = at(i, 0); G.set(x, b + y, z, c, 0); }, th);
           }
-          if (sty.inner) sty.inner(li, lj, gw, gh, pi, pw, (y, c) => { const [x, z] = at(i, 0); G.set(x, G0.b + y, z, c, 0); }, th);
+          // 跟旁邊那片高度不一樣：交界那一直排，高出來（或低出來）的部分也補上框，框才連得起來
+          if (q > 0) { const P = H0[q - 1]; for (let j = Math.min(P.b, b); j < Math.max(P.t, t); j++) if (j < b || j >= t) for (let k = 1; k <= 2; k++) { const [x, z] = at(G0.s + edges[q], k); G.set(x, j, z, fc, 0); } }
+          // 墊高的那片：窗台往房裡凸一格
+          if (b > 0) for (let li = edges[q] - (q === 0 ? 1 : 0); li <= edges[q + 1] - (q === n - 1 ? 0 : 1); li++) { const [x, z] = at(G0.s + li, 0); G.set(x, b - 1, z, fc, 0); }
+          for (let li = edges[q] - 2; li < edges[q + 1] + 2; li++) for (let d = 0; d < 6; d++) { const i = G0.s + li, [x, z] = side === "L" ? [x0 + d, z0 + a0 + i] : [x0 + a0 + i, z0 + d], kk = (x + 512) * 1024 + (z + 512), o = out.get(kk); out.set(kk, o ? [Math.min(o[0], b), Math.max(o[1], t)] : [b, t]); }
         }
-        // 墊高的窗：窗台往房裡凸一格
-        if (G0.b > 0) for (let li = -1; li <= gw; li++) { const [x, z] = at(G0.s + li, 0); G.set(x, G0.b - 1, z, fc, 0); }
-        for (let li = -2; li < gw + 2; li++) for (let d = 0; d < 6; d++) { const i = G0.s + li, [x, z] = side === "L" ? [x0 + d, z0 + a0 + i] : [x0 + a0 + i, z0 + d]; out.set((x + 512) * 1024 + (z + 512), [G0.b, G0.t]); }
       }
     }
     const list = (th.windows || (() => {
