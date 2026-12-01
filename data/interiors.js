@@ -146,7 +146,7 @@ NOVUM.interiors = {
 
   /* ═════════ 偵探社、Hale’s Oven ═════════ */
   "史威特偵探社": { floors: [
-    { name: "1樓・社辦", theme: { wall: 0xE8D3B4, wain: 0x82593A }, items: [
+    { name: "1樓・社辦", theme: { bigWin: "L", bigStyle: "steel", wall: 0xE8D3B4, wain: 0x82593A }, items: [
       ["rug", 0.42, 0.62, { c: 0x8E3E34, w: 2.8, d: 1.7 }],
       ["lights", 0.5, 0.0, { w: 4.4 }],
       ["shelf", 0.06, 0.02, { c: 0x5A3F2A, h: 2.1 }],

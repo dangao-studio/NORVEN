@@ -459,5 +459,5 @@ node tools/validate.js .      # 檢查行程、地點、事件能不能觸發、
 
 ## v3.40.1 落地窗七種樣式
 - voxroom `BIGWIN`（參考 Pinterest 咖啡店、圖書館落地窗：玻璃大片、約 1 公尺一片，橫框最多一兩道）：`shop` 店面櫥窗（木腰板＋一道氣窗）、`french` 法式落地門（白框、踢腳板、大圓拱頂不分格、兩頭白紗簾）、`steel` 工業鋼框（黑框，每片對分、上下三段）、`curtain` 現代帷幕（深灰框整片玻璃＋氣窗）、`arch` 拱形長窗（牆墩往房裡凸，只在起拱處一道橫框）、`lattice` 木框（原木粗框、腰部一道橫木）、`slide` 推拉門（銀框、把手、軌道）。每種 `cell()` 回傳 0 牆／1 框／2 玻璃／3 實心板／4 把手，`inner()` 往房裡加一格。
-- 房間主題 `bigStyle` 指定；目前：Hale’s Oven shop、甜點店 french、大學 arch、高中 slide、圖書館 arch、資料館 curtain、古神話展館 lattice。
+- 房間主題 `bigStyle` 指定；目前：Hale’s Oven shop、偵探社 steel（`bigWin: "L"` 左牆）、甜點店 french、大學 arch、高中 slide、圖書館 arch、資料館 curtain、古神話展館 lattice。
 - 排法 `th.bigLayout`（沒指定照 seed）：`full` 一整排、`pairs` 兩片一組（組間留 40 公分牆）、`trio` 中間高兩邊矮、`step` 一高一矮、`mid` 兩頭高中間矮；後三種是同一扇窗連在一起，矮的那片窗台 60 公分（往房裡凸一格）、上面留 40 公分牆，交界處的框補齊；窗前擋家具的高度跟著每片的窗台。
