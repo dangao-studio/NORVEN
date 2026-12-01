@@ -214,13 +214,13 @@ NOVUM.interiors = {
     ["amp", 0.96, 0.9, { rot: -90 }],
     ["lockers", 0.92, 0.02, {}]
   ] },
-  "蓋亞中學": { theme: { bigWin: true, bigStyle: "curtain", wall: 0xF0EAD8, wain: 0x7A8A6A }, items: [
+  "蓋亞中學": { theme: { wall: 0xF0EAD8, wain: 0x7A8A6A }, items: [
     ["classroom", 0.5, 0.56, { c: 0xB5957A }],
     ["podium", 0.86, 0.14, {}],
     ["lockers", 0.06, 0.02, {}],
     ["board", 0.97, 0.5, { rot: -90 }]
   ] },
-  "城東學區": { theme: { bigWin: true, bigStyle: "lattice", wall: 0xF0EAD8, wain: 0x8A7A6A }, items: [
+  "城東學區": { theme: { wall: 0xF0EAD8, wain: 0x8A7A6A }, items: [
     ["classroom", 0.5, 0.56, { c: 0xB5957A }],
     ["podium", 0.86, 0.14, {}],
     ["board", 0.06, 0.0, {}],
