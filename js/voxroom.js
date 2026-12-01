@@ -1877,23 +1877,67 @@
       return d > r + 0.4 ? 0 : d > r - 0.7 ? 1 : (i === Math.round(r) || j === Math.round(r)) ? 1 : 2; } },
     wide: { sz: [[14, 6], [19, 7], [24, 7]], y: 12, mask: (i, j, w, h) => (i === 0 || j === 0 || i === w - 1 || j === h - 1 || i % 5 === 0) ? 1 : 2 }
   };
+  /* v3.40.1 落地窗樣式：cell(i, j, w, h, pi, pw) → 0 牆、1 框、2 玻璃、3 實心板、4 把手
+   * i/j：整面窗裡的位置（j=0 地板），pi/pw：這一片（一扇）裡的位置和寬度；inner：往房間裡多加一格的東西 */
+  const archCell = (pi, pw, j, h, kick) => {   // 一片頂上做圓拱，回傳 null 表示不在拱的範圍裡
+    const r = (pw - 1) / 2, cy = h - 1 - r;
+    if (j <= cy) return null;
+    const d = Math.hypot(pi - r, j - cy); return d > r + 0.4 ? 0 : d > r - 0.7 ? 1 : (pi === Math.round(r) ? 1 : 2);
+  };
+  const BIGWIN = {
+    // 店面櫥窗：下面 40 公分木作腰板、中間大玻璃、上面一排小格的氣窗（咖啡店、麵包店）
+    shop: { pw: 10, fr: th => th.trim || 0x5A3B26, solid: th => th.wain || 0x8E5A3A,
+      cell: (i, j, w, h, pi) => i === 0 || pi === 0 ? 1 : j < 4 ? (j === 3 ? 1 : 3) : j >= h - 6 ? (j === h - 6 || pi % 3 === 0 ? 1 : 2) : 2,
+      inner: (i, j, w, h, pi, pw, put, th) => { if (j === 3 && i > 0 && i < w - 1) put(3, th.trim || 0x5A3B26); } },
+    // 法式落地門：白框、下面踢腳板、細格子、每扇頂上圓拱；兩頭收著白紗簾
+    french: { pw: 7, fr: () => 0xF4F0E6, solid: () => 0xE4DED0,
+      cell: (i, j, w, h, pi, pw) => { if (pi === 0 || i === 0) return 1; const a = archCell(pi, pw, j, h); if (a != null) return a; return j < 3 ? (j === 2 ? 1 : 3) : (pi === Math.round((pw - 1) / 2) || (j - 3) % 5 === 0) ? 1 : 2; },
+      inner: (i, j, w, h, pi, pw, put, th) => { if ((i < 3 || i > w - 4) && j < h - 2) put(j, (i + j) % 3 ? (th.curtain || 0xF6F2EA) : mix(th.curtain || 0xF6F2EA, 0x000000, 0.08)); } },
+    // 工業鋼框（Crittall）：黑色細鋼條，很多長方小格
+    steel: { pw: 12, fr: () => 0x2A2C30,
+      cell: (i, j, w, h, pi) => i === 0 || pi === 0 || pi % 4 === 0 || j % 4 === 0 ? 1 : 2,
+      glass: 0xFFEAB8 },
+    // 現代帷幕：深灰鋁框、大片玻璃、下緣厚一點、上面一道氣窗
+    curtain: { pw: 12, fr: () => 0x3E434A,
+      cell: (i, j, w, h, pi) => i === 0 || pi === 0 || j < 2 || j === h - 8 ? 1 : 2,
+      glass: 0xF4ECD0 },
+    // 拱形長窗：一扇一扇細長的拱窗，中間留牆墩，墩往房裡凸一格、頂上一圈線腳（圖書館、展館）
+    arch: { pw: 10, fr: th => th.frame || 0xE8E0D0,
+      cell: (i, j, w, h, pi, pw) => { if (pi < 2) return 0; const q = pi - 2, qw = pw - 2; const a = archCell(q, qw, j, h); if (a != null) return a; return q === 0 || q === qw - 1 || q === Math.round((qw - 1) / 2) || j === 0 || j % 6 === 0 ? 1 : 2; },
+      inner: (i, j, w, h, pi, pw, put, th) => { if (pi < 2 && i > 1 && i < w - 2) put(j, j === h - 2 || j < 2 ? (th.trim || 0x5A3B26) : mix(th.wall || 0xE8DCC8, 0x000000, 0.06)); } },
+    // 和風格子：木框、細直格、每隔一段一道橫木，下面一截木板
+    lattice: { pw: 8, fr: () => 0x7A5636, solid: () => 0x6B4A30,
+      cell: (i, j, w, h, pi) => i === 0 || pi === 0 || i % 2 === 0 ? 1 : j < 3 ? 3 : j % 6 === 0 ? 1 : 2,
+      glass: 0xFFF0CC },
+    // 推拉門：銀色鋁框、兩扇一組，中間重疊處框比較粗，有把手，下面一道軌道
+    slide: { pw: 14, fr: () => 0xB8BCC2,
+      cell: (i, j, w, h, pi, pw) => i === 0 || pi < 2 || j < 2 ? 1 : pi === pw - 3 && Math.abs(j - (h >> 1)) < 3 ? 4 : 2,
+      inner: (i, j, w, h, pi, pw, put) => { if (j === 0) put(0, 0x6A6E74); } }
+  };
   function windows(G, th, x0, z0, nx, nz, cw, cd) {
     const seed = th.seed || ((th.wall || 0) % 9973), H = th.ceil ? Math.round(th.ceil / V) : 26;
     const keys = Object.keys(WIN), style = WIN[th.winStyle] ? th.winStyle : keys[seed % keys.length], S = WIN[style];
     const frame = th.frame || 0xF4EEE2, out = th._winBlock = new Map();
     th._wins = [];   // 窗戶的位置（公尺）：給房間的陽光和光柱用
-    // v3.40 落地窗：整面牆（避開樓梯、床、櫃台這些搬不走的）從地板開到天花板下，直框分格、上面一道橫框
+    // v3.40 落地窗：整面牆（避開樓梯、床、櫃台這些搬不走的）從地板開到天花板下
+    // v3.40.1 七種樣式（BIGWIN），th.bigStyle 指定，沒指定就照 seed 挑
     if (th._big) {
       const { side, a0, a1 } = th._big, w = a1 - a0, h = H - 3;
+      const keys = Object.keys(BIGWIN), sty = BIGWIN[th.bigStyle] || BIGWIN[keys[seed % keys.length]];
+      const fc = sty.fr(th), sc = sty.solid ? sty.solid(th) : fc;
       th._wins.push(side === "L" ? { side, x: x0 * V, u0: (z0 + a0) * V, u1: (z0 + a1) * V, y0: 0, y1: h * V } : { side, z: z0 * V, u0: (x0 + a0) * V, u1: (x0 + a1) * V, y0: 0, y1: h * V });
-      const step = Math.max(6, Math.round(w / Math.max(2, Math.round(w / 8))));
-      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
-        const fr = i === 0 || i === w - 1 || j === 0 || j === h - 1 || (i % step === 0 && w - i > 3) || j === h - 6;
+      const n = Math.max(1, Math.round(w / sty.pw)), edges = []; for (let q = 0; q <= n; q++) edges.push(Math.round(q * w / n));
+      const at = (i, k) => side === "L" ? [x0 - k, z0 + a0 + i] : [x0 + a0 + i, z0 - k];
+      for (let q = 0; q < n; q++) for (let i = edges[q]; i < edges[q + 1]; i++) for (let j = 0; j < h; j++) {
+        const pi = i - edges[q], pw = edges[q + 1] - edges[q];
+        let m = i === w - 1 || j === h - 1 ? 1 : sty.cell(i, j, w, h, pi, pw);
         for (let k = 1; k <= 2; k++) {
-          const [x, z] = side === "L" ? [x0 - k, z0 + a0 + i] : [x0 + a0 + i, z0 - k], y = j;
-          if (fr) G.set(x, y, z, j === 0 ? mix(frame, 0x000000, 0.25) : frame, 0);
-          else if (k === 1) G.set(x, y, z, 0xFFE6A8, F_WIN); else G.m.delete(K(x, y, z));
+          const [x, z] = at(i, k);
+          if (m === 0) continue;
+          if (m === 2) { if (k === 1) G.set(x, j, z, sty.glass || 0xFFE6A8, F_WIN); else G.m.delete(K(x, j, z)); }
+          else G.set(x, j, z, m === 3 ? (j % 3 === 0 ? mix(sc, 0x000000, 0.12) : sc) : m === 4 ? 0xC8A040 : (j === 0 ? mix(fc, 0x000000, 0.25) : fc), 0);
         }
+        if (sty.inner) sty.inner(i, j, w, h, pi, pw, (y, c) => { const [x, z] = at(i, 0); G.set(x, y, z, c, 0); }, th);
       }
       for (let i = -2; i < w + 2; i++) for (let d = 0; d < 6; d++) { const [x, z] = side === "L" ? [x0 + d, z0 + a0 + i] : [x0 + a0 + i, z0 + d]; out.set((x + 512) * 1024 + (z + 512), [0, h]); }
     }
