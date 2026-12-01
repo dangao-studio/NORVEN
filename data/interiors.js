@@ -169,7 +169,7 @@ NOVUM.interiors = {
     ] }
   ] },
   "Hale’s Oven": { floors: [
-    { name: "1樓・餐館", theme: { wall: 0xF0DCC0, wain: 0x8E5A3A, trim: 0x5A3B26 }, items: [
+    { name: "1樓・餐館", theme: { bigWin: true, bigStyle: "shop", wall: 0xF0DCC0, wain: 0x8E5A3A, trim: 0x5A3B26 }, items: [
       ["oven", 0.84, 0.03, {}],
       ["pans", 0.58, 0.0, {}],
       ["breadrack", 0.32, 0.02, {}],
@@ -191,7 +191,7 @@ NOVUM.interiors = {
       ["stairs", 0.06, 0.95, {}]
     ] }
   ] },
-  "諾文甜點店": { theme: { wall: 0xF8E0E6, wain: 0xF2B5C9, trim: 0xE8A87C }, items: [
+  "諾文甜點店": { theme: { bigWin: true, bigStyle: "french", wall: 0xF8E0E6, wain: 0xF2B5C9, trim: 0xE8A87C }, items: [
     ["display", 0.35, 0.06, { items: [0xF2B5C9, 0xE8A87C, 0xF4E1A6], light: true }],
     ["counter", 0.75, 0.08, { c: 0xF4E4E8, register: true }],
     ["table", 0.22, 0.74, { c: 0xF7E3E8, seats: 2, donuts: true }],
@@ -201,14 +201,14 @@ NOVUM.interiors = {
   ] },
 
   /* ═════════ 學校 ═════════ */
-  "沙布堤亞大學": { theme: { wall: 0xE8E0D0, wain: 0x6B4E3A }, items: [
+  "沙布堤亞大學": { theme: { bigWin: true, bigStyle: "arch", wall: 0xE8E0D0, wain: 0x6B4E3A }, items: [
     ["classroom", 0.5, 0.56, { c: 0x8E6A45, rows: 2, cols: 3 }],
     ["podium", 0.86, 0.14, {}],
     ["shelf", 0.03, 0.02, { c: 0x5A4632 }],
     ["shelf", 0.97, 0.02, { c: 0x5A4632, seed: 3 }],
     ["globe", 0.04, 0.9, {}]
   ] },
-  "艾比所高中": { theme: { wall: 0xE8ECEE, wain: 0x6A7A8A }, items: [
+  "艾比所高中": { theme: { bigWin: true, bigStyle: "slide", wall: 0xE8ECEE, wain: 0x6A7A8A }, items: [
     ["classroom", 0.36, 0.58, { c: 0x9C7A55 }],
     ["drums", 0.88, 0.6, { c: 0xB8282A, rot: -90 }],
     ["amp", 0.96, 0.9, { rot: -90 }],
@@ -228,20 +228,20 @@ NOVUM.interiors = {
   ] },
 
   /* ═════════ 資料區 ═════════ */
-  "諾文聯邦圖書館": { theme: { wall: 0xE8DCC4, wain: 0x5A4632 }, items: [
+  "諾文聯邦圖書館": { theme: { bigWin: true, bigStyle: "arch", wall: 0xE8DCC4, wain: 0x5A4632 }, items: [
     ["shelf", 0.08, 0.02, { c: 0x5A4632, h: 2.1 }], ["shelf", 0.3, 0.02, { c: 0x5A4632, h: 2.1, seed: 2 }],
     ["shelf", 0.52, 0.02, { c: 0x5A4632, h: 2.1, seed: 5 }], ["shelf", 0.74, 0.02, { c: 0x5A4632, h: 2.1, seed: 8 }],
     ["ladder", 0.63, 0.12, {}],
     ["longtable", 0.42, 0.66, { c: 0x6B4A30 }],
     ["counter", 0.9, 0.6, { c: 0x6B4A30, rot: -90 }]
   ] },
-  "諾文聯邦資料館": { theme: { wall: 0xDCDCD4, wain: 0x5A6070 }, items: [
+  "諾文聯邦資料館": { theme: { bigWin: true, bigStyle: "curtain", wall: 0xDCDCD4, wain: 0x5A6070 }, items: [
     ["filing", 0.06, 0.02, {}], ["filing", 0.18, 0.02, {}],
     ["shelf", 0.4, 0.02, { c: 0x6A7078 }], ["shelf", 0.6, 0.02, { c: 0x6A7078, seed: 6 }],
     ["longtable", 0.45, 0.66, { c: 0x5A5E66 }],
     ["boxes", 0.9, 0.08, {}], ["boxes", 0.94, 0.9, {}]
   ] },
-  "諾文古神話展館": { theme: { wall: 0xE8E0D0, wain: 0x8A7A5A, trim: 0xD8B04A }, items: [
+  "諾文古神話展館": { theme: { bigWin: true, bigStyle: "lattice", wall: 0xE8E0D0, wain: 0x8A7A5A, trim: 0xD8B04A }, items: [
     ["display", 0.22, 0.3, { items: [0xD8B04A, 0x8A6A4A, 0x6A8AA8], light: true }],
     ["display", 0.5, 0.3, { items: [0xC8C0B0, 0xD8B04A, 0x8A4E3A], light: true }],
     ["display", 0.78, 0.3, { items: [0x6A8A5A, 0xD8B04A, 0xE8DCC8], light: true }],
