@@ -1466,7 +1466,7 @@
     if (th.lampC) th._lampC = th.lampC;
     // 窗戶：每間房一種造型，大中小混著開在左牆和後牆
     if (th.window !== false) windows(G, th, x0, z0, nx, nz, cw, cd);
-    upperDeco(G, th, W, D, "LB");
+    upperDeco(G, th, W, D, th._big ? (th._big.side === "L" ? "B" : "L") : "LB");
   }
 
   /* ── 挑高房間的上半面牆（th.upper：A 線板／B 線板＋高窗／C 線板＋高層板）──
@@ -1882,13 +1882,28 @@
     const keys = Object.keys(WIN), style = WIN[th.winStyle] ? th.winStyle : keys[seed % keys.length], S = WIN[style];
     const frame = th.frame || 0xF4EEE2, out = th._winBlock = new Map();
     th._wins = [];   // 窗戶的位置（公尺）：給房間的陽光和光柱用
-    const list = th.windows || (() => {
+    // v3.40 落地窗：整面牆（避開樓梯、床、櫃台這些搬不走的）從地板開到天花板下，直框分格、上面一道橫框
+    if (th._big) {
+      const { side, a0, a1 } = th._big, w = a1 - a0, h = H - 3;
+      th._wins.push(side === "L" ? { side, x: x0 * V, u0: (z0 + a0) * V, u1: (z0 + a1) * V, y0: 0, y1: h * V } : { side, z: z0 * V, u0: (x0 + a0) * V, u1: (x0 + a1) * V, y0: 0, y1: h * V });
+      const step = Math.max(6, Math.round(w / Math.max(2, Math.round(w / 8))));
+      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
+        const fr = i === 0 || i === w - 1 || j === 0 || j === h - 1 || (i % step === 0 && w - i > 3) || j === h - 6;
+        for (let k = 1; k <= 2; k++) {
+          const [x, z] = side === "L" ? [x0 - k, z0 + a0 + i] : [x0 + a0 + i, z0 - k], y = j;
+          if (fr) G.set(x, y, z, j === 0 ? mix(frame, 0x000000, 0.25) : frame, 0);
+          else if (k === 1) G.set(x, y, z, 0xFFE6A8, F_WIN); else G.m.delete(K(x, y, z));
+        }
+      }
+      for (let i = -2; i < w + 2; i++) for (let d = 0; d < 6; d++) { const [x, z] = side === "L" ? [x0 + d, z0 + a0 + i] : [x0 + a0 + i, z0 + d]; out.set((x + 512) * 1024 + (z + 512), [0, h]); }
+    }
+    const list = (th.windows || (() => {
       const L = [];
       // 一間房一到兩扇就好：左牆一扇，後牆夠寬的話一半的房間再開一扇（有窗的地方牆上就不能擺東西）
       L.push(["L", 0.3 + (seed % 5) * 0.1, seed % 3]);
-      if ((nx - cw) * V >= 7 && (seed >> 2) % 2) L.push(["B", 0.25 + ((seed >> 3) % 3) * 0.1, (seed + 1) % 3]);
+      if ((nx - cw) * V >= 7 && ((seed >> 2) % 2 || th._big)) L.push(["B", 0.25 + ((seed >> 3) % 3) * 0.1, (seed + 1) % 3]);
       return L;
-    })();
+    })()).filter(w => !th._big || w[0] !== th._big.side);
     for (const [side, t, si] of list) {
       const [w, h] = S.sz[Math.min(2, si)], y0 = Math.min(S.y, H - h - 3);
       const len = side === "L" ? nz : nx - cw;
@@ -2012,6 +2027,7 @@
   function build0(T, W, D, spec, theme, place, colOf, opt2) {
     const G = new Grid(), lights = [];
     const wallItems = [];   // 每件家具的方塊：貼牆的東西（掛畫、層架、高櫃…）跟著那面牆一起變透明
+    theme._big = theme.bigWin && !theme.outdoor ? planBig(theme, W, D, spec, place, colOf) : null;
     shell(G, W, D, theme);
     // 天花板主燈：小房間一盞、中房間兩盞、大房間四盞
     if (!theme.outdoor && theme.pendant !== false) {
@@ -2079,6 +2095,7 @@
       withFK(() => {
         let [x, z] = place(u, v);
         if (theme.cut && !theme.outdoor && x > W / 2 - theme.cut[0] - 0.2 && z < -D / 2 + theme.cut[1]) z = -D / 2 + theme.cut[1] + 0.12;
+        if (theme._big && bigHit(theme, W, D, type, o, x, z, colOf)) return false;   // 落地窗那面牆上的東西（畫、層架、櫃子…）拿掉
         if (auto && !o.dy && !ONTOP.test(type) && !footFree(ctx, exactFoot(type, o, x, z, colOf), kindOf(type), 0.1)) {
           const p = nudge(ctx, type, o, x, z);
           if (p) { x = p[0]; z = p[1]; }
@@ -2307,6 +2324,39 @@
       if (c) { if (v.y < c[2]) c[2] = v.y; if (v.y > c[3]) c[3] = v.y; } else m.set(k, [v.x, v.z, v.y, v.y]);
     }
     return [...m.values()];
+  }
+  /* v3.40 落地窗：挑哪面牆、開多寬。樓梯、床、櫃台、烤爐這些不能拿掉的東西貼著的那一段不開。
+   * th.bigWin：true 自動挑（能開最長的那面）、"L" 左牆、"B" 後牆 */
+  const BIG_KEEP = /^(stairs|ladder|bed|bunk|counter|oven|stove|kitchen|sink|fireplace|door|elevator|loft)$/;
+  function bigWalls(W, D, th) {
+    const nx = Math.round(W / V), nz = Math.round(D / V), x0 = -Math.round(W / 2 / V), z0 = -Math.round(D / 2 / V), cw = th.cut ? Math.round(th.cut[0] / V) : 0;
+    return { x0, z0, L: nz, B: nx - cw };
+  }
+  function planBig(th, W, D, spec, place, colOf) {
+    const { x0, z0, L, B } = bigWalls(W, D, th), occ = { L: new Uint8Array(L), B: new Uint8Array(B) };
+    for (const [type, u, v, o] of spec) {
+      if (u == null || !BIG_KEEP.test(type)) continue;
+      let cols = [];
+      try { const [x, z] = place(u, v); cols = exactFoot(type, o || {}, x, z, colOf); } catch (e) { continue; }
+      for (const [cx, cz] of cols) {
+        if (cx - x0 < 12) for (let d = -3; d <= 3; d++) { const a = cz - z0 + d; if (a >= 0 && a < L) occ.L[a] = 1; }
+        if (cz - z0 < 12) for (let d = -3; d <= 3; d++) { const a = cx - x0 + d; if (a >= 0 && a < B) occ.B[a] = 1; }
+      }
+    }
+    const best = side => { const n = side === "L" ? L : B, oc = occ[side]; let r = null;
+      for (let a = 3; a < n - 3;) { if (oc[a]) { a++; continue; } let b = a; while (b < n - 3 && !oc[b]) b++; if (!r || b - a > r.a1 - r.a0) r = { side, a0: a, a1: b }; a = b; }
+      return r && r.a1 - r.a0 >= 25 ? r : null; };
+    const l = best("L"), b = best("B");
+    if (th.bigWin === "L") return l || b;
+    if (th.bigWin === "B") return b || l;
+    return !l ? b : !b ? l : (b.a1 - b.a0 >= l.a1 - l.a0 ? b : l);
+  }
+  // 這件東西是不是貼在落地窗前（窗前 0.5 公尺、窗的寬度內，高過 20 公分）
+  function bigHit(th, W, D, type, o, x, z, colOf) {
+    if (BIG_KEEP.test(type) || type === "rug") return false;
+    const { side, a0, a1 } = th._big, { x0, z0 } = bigWalls(W, D, th);
+    let cols; try { cols = exactFoot(type, o, x, z, colOf); } catch (e) { return false; }
+    return cols.some(([cx, cz, y0, y1]) => y1 > 1 && (side === "L" ? cx - x0 < 5 && cz - z0 >= a0 - 1 && cz - z0 <= a1 : cz - z0 < 5 && cx - x0 >= a0 - 1 && cx - x0 <= a1));
   }
   function exactFoot(type, o, x, z, colOf) {
     const Gt = new Grid();
