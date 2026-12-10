@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.42.0";
+  const VERSION = "3.43.0";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -2730,6 +2730,11 @@
         <div class="seg">${[["auto", "🪄 自動"], ["high", "✨ 高畫質"], ["mobile", "🏙️ 輕量城市"], ["low", "🧊 簡化小鎮"]].map(([v, t]) => { let q = "auto"; try { q = localStorage.getItem("novum-quality") || "auto"; } catch (e) { } return `<button type="button" data-quality="${v}" class="${q === v ? "on" : ""}">${t}</button>`; }).join("")}</div>
       </section>
       <section>
+        <h4>畫面濾鏡</h4>
+        <p class="muted" style="margin:0 0 8px">小鎮和房間一起套用。簡化小鎮沒有濾鏡。</p>
+        <div class="seg seg-grid look-seg">${[[0, "無"], [1, "🏘️ 模型感"], [2, "🌸 柔光夢幻"], [3, "🎞️ 底片"]].map(([v, t]) => `<button type="button" data-look="${v}" class="${(N.town3d && N.town3d.getLook ? N.town3d.getLook() : 0) === v ? "on" : ""}">${t}</button>`).join("")}</div>
+      </section>
+      <section>
         <h4>居民的自主行動</h4>
         <button type="button" class="mode-opt tog ${store.wishes !== false ? "on" : ""}" id="wishToggle" aria-pressed="${store.wishes !== false}"><b>居民會冒出 💭 來找你說心事</b><span>白天偶爾有人想跟你商量點小事，你的回應會變成他今天的心情和日記。</span>${swHTML(store.wishes !== false)}</button>
         <button type="button" class="mode-opt tog ${store.needs !== false ? "on" : ""}" id="needsToggle" aria-pressed="${store.needs !== false}"><b>肚子餓、累了、無聊時自己跑去別處</b>${swHTML(store.needs !== false)}</button>
@@ -2986,6 +2991,7 @@
     if (t.id === "provBtn") return renderProvisional();
     if (d.pace) { store.pace = d.pace; save(true); return renderSettings(); }
     if (d.theme) { store.ui.theme = d.theme; save(true); applyTheme(); return renderSettings(); }
+    if (d.look !== undefined) { if (N.town3d && N.town3d.setLook) N.town3d.setLook(+d.look); renderSettings(); return; }
     if (d.quality) { try { localStorage.setItem("novum-quality", d.quality); } catch (e) { } save(true); return location.reload(); }
     if (t.id === "wishToggle") { store.wishes = store.wishes === false; save(true); render(); return renderSettings(); }
     if (t.id === "needsToggle") { store.needs = store.needs === false; save(true); render(); return renderSettings(); }
