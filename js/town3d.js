@@ -61,6 +61,17 @@
   const HQ = () => !!N.voxCity && (quality() === "high" || MQ());
 
 
+  /* ═════════ 濾鏡（設定裡選）：0 無　1 模型感　2 柔光夢幻　3 底片 ═════════
+   * 存在 localStorage「novum-look」。只在有後製的畫質（高畫質、輕量城市）生效；簡化小鎮沒有。 */
+  let LOOK = 0; try { LOOK = +localStorage.getItem("novum-look") || 0; } catch (e) { }
+  function setLook(n) { LOOK = +n || 0; try { localStorage.setItem("novum-look", String(LOOK)); } catch (e) { } }
+  // 每格套到後製：baseAmt＝原本的移軸量，baseBloom＝原本的光暈量
+  function applyLook(post, baseAmt, baseBloom, tiltOff) {
+    const U = post.mat.uniforms; U.look.value = LOOK;
+    U.amount.value = tiltOff ? 0 : LOOK === 1 ? Math.max(baseAmt * 2, 0.9) : baseAmt;
+    U.bloom.value = LOOK === 2 ? Math.max(baseBloom, 0.55) : baseBloom;
+  }
+
   /* ═════════ 高畫質後製：防過曝（亮部柔和收住）＋移軸景深（上下微微模糊，像微縮模型） ═════════ */
   function makePost(rend, amount) {
     const HF = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: T.HalfFloatType };
@@ -72,15 +83,15 @@
     const VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
     const mat = new T.ShaderMaterial({
       uniforms: { tDiffuse: { value: rt.texture }, tBloom: { value: rtA.texture }, bloom: { value: 0 }, grade: { value: 0 }, res: { value: new T.Vector2(1, 1) }, amount: { value: amount },
-        dSat: { value: 0 }, dCon: { value: 0 }, dHi: { value: new T.Vector3() }, dSh: { value: new T.Vector3() } },
+        dSat: { value: 0 }, dCon: { value: 0 }, dHi: { value: new T.Vector3() }, dSh: { value: new T.Vector3() }, look: { value: 0 }, tm: { value: 0 } },
       vertexShader: VS,
       fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tBloom; uniform float bloom; uniform float grade; uniform vec2 res; uniform float amount; varying vec2 vUv;
-        uniform float dSat; uniform float dCon; uniform vec3 dHi; uniform vec3 dSh;
+        uniform float dSat; uniform float dCon; uniform vec3 dHi; uniform vec3 dSh; uniform float look; uniform float tm;
         vec3 soft(vec3 c){ vec3 k = 0.8 + 0.2 * (1.0 - exp(-(c - 0.8) / 0.2)); return mix(c, k, step(0.8, c)); }
         void main(){
           float d = abs(vUv.y - 0.5); float b = smoothstep(0.2, 0.6, d) * 2.6 * amount;
           vec4 c;
-          if (amount < 0.001) c = texture2D(tDiffuse, vUv);   // 手機：不做景深模糊
+          if (b < 0.05) c = texture2D(tDiffuse, vUv);   // 手機、或畫面中間清楚的那一帶：不做模糊（省效能）
           else {
           vec4 sum = vec4(0.0); float tot = 0.0;
           for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) {
@@ -109,6 +120,30 @@
             g *= mix(1.0, 0.72 + 0.28 * vg, grade);
             c.rgb = max(g, 0.0);
           }
+          if (look > 0.5) {
+            // 設定裡選的濾鏡：1 模型感　2 柔光夢幻　3 底片（藍綠暗部＋紅橘亮部）
+            vec3 g = c.rgb; float l = dot(g, vec3(0.299, 0.587, 0.114)); vec2 q = vUv - 0.5;
+            if (look < 1.5) {
+              g = mix(vec3(l), g, 1.38); g = (g - 0.5) * 1.12 + 0.5; g += vec3(0.012, 0.006, -0.008);
+            } else if (look < 2.5) {
+              g = mix(vec3(l), g, 0.9); g = (g - 0.5) * 0.8 + 0.5; g = g * 0.86 + 0.14;
+              g += vec3(0.06, 0.0, 0.07) * (1.0 - smoothstep(0.0, 0.6, l)) + vec3(0.035, 0.01, 0.01) * smoothstep(0.5, 1.0, l);
+              g = mix(g, vec3(1.0, 0.95, 0.97), (1.0 - smoothstep(0.85, 0.3, length(q))) * 0.22);
+            } else {
+              // 色相：暖的往紅橘、冷的（和灰的暗部）往藍綠，亮度不變
+              float w = clamp((g.r - g.b) * 3.0, -1.0, 1.0);
+              vec3 tc = w > 0.0 ? vec3(1.0, 0.5, 0.24) : vec3(0.1, 0.56, 0.62);
+              g = mix(g, tc * (l / dot(tc, vec3(0.299, 0.587, 0.114))), abs(w) * 0.42);
+              float sh = 1.0 - smoothstep(0.05, 0.6, l), hi = smoothstep(0.35, 0.95, l);
+              g = mix(g, g * vec3(0.66, 1.0, 1.08) + vec3(0.0, 0.05, 0.075), sh * 0.95);
+              g = mix(g, g * vec3(1.16, 0.96, 0.74) + vec3(0.06, 0.012, 0.0), hi * 0.9);
+              float l2 = dot(g, vec3(0.299, 0.587, 0.114));
+              g = mix(vec3(l2), g, 1.12); g = (g - 0.5) * 1.06 + 0.5; g = g * 0.94 + 0.035;
+              float n = fract(sin(dot(floor(vUv * res) + tm, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; g += n * 0.045;
+              g *= mix(0.74, 1.0, smoothstep(0.9, 0.3, length(q * vec2(1.15, 1.0))));
+            }
+            c.rgb = max(g, 0.0);
+          }
           c.rgb = soft(c.rgb); gl_FragColor = c;
         }`, depthTest: false, depthWrite: false });
     // 光暈：抓出亮的部分（一半解析度），再橫、直各模糊兩輪（第二輪範圍更大）
@@ -130,7 +165,9 @@
         const sz = rend.getDrawingBufferSize(new T.Vector2());
         if (sz.x !== w0 || sz.y !== h0) { w0 = sz.x; h0 = sz.y; rt.setSize(w0, h0); rtA.setSize(w0 >> 1, h0 >> 1); rtB.setSize(w0 >> 1, h0 >> 1); mat.uniforms.res.value.set(w0, h0); }
         rend.setRenderTarget(rt); rend.clear(); rend.render(scene, camera);
+        mat.uniforms.tm.value = (mat.uniforms.tm.value + 7.31) % 997;
         if (mat.uniforms.bloom.value > 0.001) {
+          bright.uniforms.thr.value = mat.uniforms.look.value === 2 ? 0.55 : 0.88;   // 柔光：沒那麼亮的地方也會暈開
           const px = 1 / (w0 >> 1), py = 1 / (h0 >> 1);
           bright.uniforms.t.value = rt.texture; pass(bright, rtA);
           for (const k of [1, 2.6]) {
@@ -3816,9 +3853,8 @@
       if (FP.on) { scene.fog.near = 28 * fogK; scene.fog.far = 118 * fogK; }   // 平視時遠處交給霧
       else { scene.fog.near = (MQ() ? 55 : 80) * fogK; scene.fog.far = (MQ() ? 150 : 215) * fogK; }   // 固定距離：放大縮小時顏色不會跟著變
       if (!townPost) townPost = makePost(renderer, MQ() ? 0 : 0.7);
-      townPost.mat.uniforms.amount.value = FP.on || MQ() || (PH.on && PH.tilt > 0) ? 0 : 0.7;   // 拍照模式開了移軸就用拍照的那一套   // 第一人稱不要移軸模糊
       const nfB = state ? nightFactor(state.min) : 0;
-      townPost.mat.uniforms.bloom.value = MQ() ? 0 : nfB * 0.5;
+      applyLook(townPost, MQ() ? 0 : 0.7, MQ() ? 0 : nfB * 0.5, FP.on || (PH.on && PH.tilt > 0));   // 拍照模式開了移軸就用拍照的那一套；第一人稱不要移軸模糊
       townPost.mat.uniforms.grade.value = Math.min(1, nfB * 1.4);
       { const U = townPost.mat.uniforms, m = state ? state.min : 720, mk = morningK(m) * (1 - nfB), ek = eveK(m) * (1 - nfB), day = 1 - nfB;
         U.dSat.value = 0.12 * day + 0.14 * mk + 0.16 * ek;   // 整體飽和度高一點，下午最濃
@@ -4468,7 +4504,7 @@
     if (RM.edit) editFrame(tt);
     const camR = RFP.on && RFP.cam ? RFP.cam : RM.camera;
     if (RFP.on && RFP.busy && document.pointerLockElement === RM.renderer.domElement && RFP.busy()) document.exitPointerLock();
-    if (HQ()) { if (!RM.post) RM.post = makePost(RM.renderer, 0.25); RM.post.render(RM.scene, camR); } else RM.renderer.render(RM.scene, camR);
+    if (HQ()) { if (!RM.post) RM.post = makePost(RM.renderer, 0.25); applyLook(RM.post, 0.25, 0, false); RM.post.render(RM.scene, camR); } else RM.renderer.render(RM.scene, camR);
   }
 
   /* ═════════ 操控居民（房間裡） ═════════
@@ -5721,7 +5757,7 @@
   };
 
   N.town3d_debug = () => ({ scene, renderer, wPath, wPath2, NPC, XR, HMAP, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
-  N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause, flyDoor, pullBack, isIndoor,
+  N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, setLook, getLook: () => LOOK, home, pause, flyDoor, pullBack, isIndoor,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
     _fly: (x, z, d, y) => { flyTo(x, z, d || 18); if (y) cam.fly.to.y = y; },
