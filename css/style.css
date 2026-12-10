@@ -999,3 +999,19 @@ html.dark .mood-chip.mood-blue { background: #2C3140; color: #A9B3C9; }
 .do-h { margin: 6px 0 6px; font-size: var(--fs-s); color: var(--ink2); }
 .do-now { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .do-now .btn { min-height: 44px; }
+
+/* v3.42 進門：暗場、全螢幕房間 */
+#fadeBlk { position: fixed; inset: 0; background: #07080c; opacity: 0; pointer-events: none; transition: opacity .32s ease; z-index: 90; }
+#fadeBlk.on { opacity: 1; pointer-events: auto; }
+#roomFull { position: fixed; inset: 0; z-index: 80; background: #0E0D12; display: flex; flex-direction: column; }
+#roomFull[hidden] { display: none; }
+#roomFull .rf-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; z-index: 2; pointer-events: none; white-space: nowrap; }   /* 正上方：左上是樓層、右上是布置 */
+#roomFull .rf-top > * { pointer-events: auto; }
+#roomFull .rf-top h3 { margin: 0; padding: 8px 14px; background: var(--card); color: var(--ink); clip-path: var(--cut); font-weight: normal; font-size: var(--fs-m); display: flex; gap: 8px; align-items: center; }
+#roomFull .rf-stage { flex: 1; height: auto; min-height: 0; border-radius: 0; }
+#roomFull .rf-stage .room-canvas { display: block; }
+#roomFull .rf-people { position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; z-index: 2; pointer-events: none; }
+#roomFull .rf-people .person-row { width: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+#roomFull .rf-people > * { pointer-events: auto; background: var(--card); clip-path: var(--cut-s); padding: 4px 10px 4px 4px; }
+#roomFull .rf-people .empty { padding: 8px 12px; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { #fadeBlk { transition: none; } }
