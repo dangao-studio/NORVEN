@@ -3663,6 +3663,7 @@
       cam.target.lerpVectors(cam.fly.from, cam.fly.to, e);
       cam.dist = cam.fly.d0 + (cam.fly.d1 - cam.fly.d0) * e;
       if (cam.fly.p1 != null) cam.polar = cam.fly.p0 + (cam.fly.p1 - cam.fly.p0) * e;
+      if (cam.fly.a1 != null) cam.az = cam.fly.a0 + (cam.fly.a1 - cam.fly.a0) * e;
       if (cam.fly.t >= 1) cam.fly = null;
     } else if (cam.follow && walkers[cam.follow]) {
       const p = walkers[cam.follow].g.position;
@@ -5111,6 +5112,7 @@
   }
   function focus(id, close) {
     const w = walkers[id]; if (!w) return;
+    if (!w.g.visible && lots[w.loc] && !lots[w.loc].open) { flyDoor(w.loc); return; }   // 在室內：鏡頭到那棟的門口，不跟著屋頂上看不到的人
     flyTo(w.pos.x, w.pos.z, close ? 11 : cam.dist);
     if (close && cam.fly) { cam.fly.p0 = cam.polar; cam.fly.p1 = 1.02; }   // 跟拍：拉近、壓低一點，像站在街上看
     setTimeout(() => { cam.follow = id; }, 820);
@@ -5146,6 +5148,21 @@
     for (const d of u.dots) { const k = d.userData, a = k.a + tt * k.s; d.position.set(Math.cos(a) * k.r, (k.y0 + tt * 0.8 * k.s) % 8 + 0.3, Math.sin(a) * k.r); d.rotation.y = tt * 2; }
   }
   function flyLoc(locId, d) { const L = lots[locId]; if (L) flyTo(L.x, L.z - 0.4, d || 24); }
+  /* v3.42 進門：鏡頭轉到正面、飛到門口、拉近壓低（約 0.9 秒），回傳 Promise；出來時從門口往後拉 */
+  const isIndoor = id => { const L = lots[id]; return !!(L && !L.open && N.room3d && N.room3d.has(id)); };
+  function flyDoor(locId) {
+    const d = entryOf(locId); if (!d) return Promise.resolve();
+    cam.follow = null; director.on = false;
+    flyTo(d.x, d.z + 0.6, 7.5);
+    let a1 = 0; while (a1 - cam.az > Math.PI) a1 -= Math.PI * 2; while (cam.az - a1 > Math.PI) a1 += Math.PI * 2;
+    Object.assign(cam.fly, { dur: 0.9, p0: cam.polar, p1: 1.12, a0: cam.az, a1 });
+    return new Promise(r => setTimeout(r, 900));
+  }
+  function pullBack(locId) {
+    const d = entryOf(locId); if (!d) return;
+    cam.target.set(d.x, 0, d.z + 0.6); cam.dist = 7.5; cam.polar = 1.12; cam.az = 0;
+    flyTo(d.x, d.z + 1.2, 18); Object.assign(cam.fly, { dur: 1.1, p0: 1.12, p1: 0.95 });
+  }
   function setLabels(on) { showLabels = on; }
   function setXray(on) { xray = on; }
   function home() { flyTo(GRID.plaza.x + 7, GRID.plaza.z + 10, 48); }
@@ -5704,7 +5721,7 @@
   };
 
   N.town3d_debug = () => ({ scene, renderer, wPath, wPath2, NPC, XR, HMAP, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
-  N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
+  N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause, flyDoor, pullBack, isIndoor,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
     _fly: (x, z, d, y) => { flyTo(x, z, d || 18); if (y) cam.fly.to.y = y; },

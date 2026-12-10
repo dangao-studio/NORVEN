@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.41.0";
+  const VERSION = "3.42.0";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -522,7 +522,7 @@
       if (N.splash && N.splash.active()) N.splash.progress(0.08 + p * 0.92, label);
       const l = $("#t3dLoading"); if (l) l.textContent = label;
     };
-    N.town3d.mount(box, { onChar: showCard3d, onLoc: id => openLocation(id), onEmpty: hideCard3d, onProgress }).then(() => {
+    N.town3d.mount(box, { onChar: showCard3d, onLoc: id => enterLocation(id), onEmpty: hideCard3d, onProgress }).then(() => {
       const l = $("#t3dLoading"); if (l) l.remove();
       if (N.splash) N.splash.done();
       const qn = N.town3d.qualityNote && N.town3d.qualityNote(); if (qn) toast(qn, 6000);
@@ -703,6 +703,52 @@
 
   /* ═════════ 地點名單 ═════════ */
   let sheetState = null;
+  /* v3.42 進到室內地點：小鎮鏡頭飛到門口 → 畫面暗下來 → 全螢幕的房間；回到街上反過來。
+   * 戶外地點、沒有 3D 小鎮的時候照舊開地點卡片。 */
+  let roomFull = null;
+  function fadeTo(on) {
+    let f = $("#fadeBlk"); if (!f) { f = document.createElement("div"); f.id = "fadeBlk"; document.body.appendChild(f); }
+    f.classList.toggle("on", on); return new Promise(r => setTimeout(r, 340));
+  }
+  function enterLocation(locId) {
+    const t3 = N.town3d && N.town3d.isReady && N.town3d.isReady() && N.town3d.isIndoor && N.town3d.isIndoor(locId) && !fail3d;
+    if (!t3 || roomFull || ctl) return openLocation(locId);
+    closeSheet(); hideCard3d && hideCard3d();
+    roomFull = locId;
+    N.town3d.flyDoor(locId).then(() => fadeTo(true)).then(() => {
+      if (roomFull !== locId) return;
+      renderRoomFull(); $("#roomFull").hidden = false; document.body.classList.add("room-full");
+      if (N.town3d.pause) N.town3d.pause(true);
+      roomHost = null; updatePlans();
+      return new Promise(r => setTimeout(r, 120)).then(() => fadeTo(false));
+    });
+  }
+  function renderRoomFull() {
+    let el = $("#roomFull");
+    if (!el) { el = document.createElement("div"); el.id = "roomFull"; el.hidden = true; document.body.appendChild(el); }
+    const l = E.locById(roomFull); if (!l) return;
+    const c = clockNow(), where = currentWhere(c), here = N.characters.filter(x => where[x.id].loc === l.id);
+    el.innerHTML = `<div class="rf-top"><button type="button" class="btn soft" id="rfBack">回到街上</button><h3><span aria-hidden="true">${l.icon}</span>${esc(l.name)}</h3></div>
+      <div class="room3d rf-stage" data-room="${esc(l.id)}"><div class="room-load">房間布置中……</div></div>
+      <div class="rf-people">${here.length ? here.map(x => `<button type="button" class="person-row" data-observe="${esc(x.id)}">${person(x.id, 26)}<span>${esc(x.id)}</span></button>`).join("") : `<span class="empty">目前沒有人</span>`}</div>`;
+    el.dataset.sig = here.map(x => x.id).join(",");
+  }
+  function renderRoomFullPeople(box, where) {
+    const here = N.characters.filter(x => where[x.id].loc === roomFull);
+    box.innerHTML = here.length ? here.map(x => `<button type="button" class="person-row" data-observe="${esc(x.id)}">${person(x.id, 26)}<span>${esc(x.id)}</span></button>`).join("") : `<span class="empty">目前沒有人</span>`;
+  }
+  function leaveRoomFull() {
+    if (!roomFull) return;
+    const locId = roomFull;
+    fadeTo(true).then(() => {
+      if (N.room3d.stop) N.room3d.stop();
+      roomHost = null; const el = $("#roomFull"); if (el) { el.hidden = true; el.innerHTML = ""; }
+      document.body.classList.remove("room-full"); roomFull = null;
+      if (N.town3d.pause) N.town3d.pause(false);
+      N.town3d.pullBack(locId);
+      return new Promise(r => setTimeout(r, 120)).then(() => fadeTo(false));
+    });
+  }
   function openLocation(locId) {
     sheetState = { type: "loc", id: locId };
     renderLocationSheet();
@@ -1164,7 +1210,8 @@
   let roomHost = null;
   function updateRoom() {
     const sheetOpen = !$("#sheet").hidden;
-    const el = (ctl && $("#ctl .ctl-stage[data-room]")) || (sheetOpen && $("#sheet .room3d")) || (!sheetOpen && $("#view .room3d")) || null;
+    const el = (ctl && $("#ctl .ctl-stage[data-room]")) || (roomFull && $("#roomFull .room3d")) || (sheetOpen && $("#sheet .room3d")) || (!sheetOpen && $("#view .room3d")) || null;
+    if (roomFull && el && el.closest("#roomFull")) { const rf = $("#roomFull"), c1 = clockNow(), w1 = currentWhere(c1), sig = N.characters.filter(x => w1[x.id].loc === roomFull).map(x => x.id).join(","); if (rf.dataset.sig !== sig) { const ppl = rf.querySelector(".rf-people"); const keep = rf.querySelector(".rf-stage"); renderRoomFullPeople(ppl, w1); rf.dataset.sig = sig; } }
     if (!el) return;
     const c0 = clockNow(), where = currentWhere(c0), s = slot();
     const talking = new Set(s.encounter && !s.encounter.done && !s.encounter.pending ? s.encounter.cast : []);
@@ -2805,13 +2852,14 @@
     if (d.nav) return nav(d.nav);
     if (d.region) { store.ui.region = d.region; save(); return render(); }
     if (d.page !== undefined && t.closest(".page-tabs")) { store.ui.page[store.ui.region] = +d.page; save(); return render(); }
-    if (d.loc) return openLocation(d.loc);
+    if (d.loc) return enterLocation(d.loc);
     if (d.wishopen && N.mood) { if (N.mood.pending(clockNow()).has(d.wishopen)) { hideCard3d(); return N.mood.open(d.wishopen); } closeSheet(); return startObserve(d.wishopen); }
     if (d.wishpick !== undefined && N.mood) return N.mood.pick(+d.wishpick);
     if (d.doopen && N.selfDo) { hideCard3d(); return N.selfDo.open(d.doopen); }
     if (d.dopick && N.selfDo && sheetState && sheetState.type === "doings") return N.selfDo.pick(sheetState.who, d.dopick, d.doloc, d.dofloor);
     if (d.dostop && N.selfDo) return N.selfDo.stop(d.dostop);
-    if (d.observe) { closeSheet(); return startObserve(d.observe); }
+    if (t.id === "rfBack") return leaveRoomFull();
+    if (d.observe) { closeSheet(); if (roomFull) { const id = d.observe; leaveRoomFull(); return setTimeout(() => startObserve(id), 700); } return startObserve(d.observe); }
     if (d.close !== undefined) return closeSheet();
     if (t.id === "obsPill") return nav("observe");
     if (t.id === "encYes") { const s = slot(); if (s.encounter) { s.encounter.pending = false; s.encounter.startedAt = Date.now(); save(true); render(); } return; }
@@ -2958,6 +3006,7 @@
   });
   document.addEventListener("keydown", ev => {
     if (ev.key === "Escape" && !$("#sheet").hidden) closeSheet();
+    else if (ev.key === "Escape" && roomFull) leaveRoomFull();
   });
 
   /* ═════════ 時間流動 ═════════ */

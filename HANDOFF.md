@@ -2,7 +2,7 @@
 
 這是一個手機優先的「小鎮觀察」網頁 App（PWA）。世界觀與 16 位角色是使用者的原創設定（時間融合時代 × 蓋亞聯邦，小鎮「諾文」）。使用者想要的感覺是：**他們在一個地方好好活著**，玩家主要是觀察，偶爾互動。
 
-目前版本：v3.41.0
+目前版本：v3.42.0
 
 ---
 
@@ -467,3 +467,10 @@ node tools/validate.js .      # 檢查行程、地點、事件能不能觸發、
 - `xrayFrame()`（每格、render 前）：跟拍（`cam.follow`）或操控時焦點是那個人的頭；沒跟拍但拉近（`cam.dist < 46`）時焦點是畫面中心。半徑＝世界 3.2 單位投影到螢幕。第一人稱不開。除錯：`town3d_debug().XR.off`（關）、`XR.all`（全挖，用來確認材質都有套到）。
 - 點居民（app `showCard3d`）直接 `focus(id, true)`：鏡頭飛過去、拉近到 11、壓低到 polar 1.02 跟拍（`cam.fly.p0/p1`）。
 - `buildHMap()`／`hmAt()`：每 2 單位的最高點（目前沒用，留給之後的鏡頭碰撞）。
+
+## v3.42.0 進門：飛到門口 → 暗場 → 全螢幕房間
+- app `enterLocation(id)`（小鎮點地點、`data-loc` 按鈕都走這裡）：3D 小鎮在跑、而且是室內地點（town3d `isIndoor`：不是戶外平台、room3d 有這間）時，`N.town3d.flyDoor(id)`（轉到正面、飛到門口、拉近到 7.5、壓低到 1.12，0.9 秒）→ `fadeTo(true)`（`#fadeBlk` 黑幕 0.32 秒）→ `#roomFull` 全螢幕房間（`renderRoomFull`：正上方「回到街上」＋地點名，底下是在場的人）→ 暗場淡出；小鎮暫停（`pause(true)`）。戶外地點、沒有 3D、操控中照舊開地點卡片。
+- 回到街上（按鈕、Esc、或點底下的人去觀察）：`leaveRoomFull()` 暗場 → 停掉房間、小鎮繼續 → `pullBack(id)` 從門口往後拉到 18 → 淡出。
+- `updateRoom()`：`#roomFull .room3d` 優先；在場的人變了就重畫底下那排（`renderRoomFullPeople`）。
+- town3d `focus(id)`：那個人在室內（看不到）就 `flyDoor` 到那棟的門口，不再跟著屋頂上看不到的人。`cam.fly` 多了 `a0/a1`（轉方向）。
+- 房間本身還是原本的斜角鏡頭（之後可以再改）。
