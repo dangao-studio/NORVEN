@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.40.1";
+  const VERSION = "3.41.0";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -551,6 +551,7 @@
   function updateCast(c) { const el = $("#stageCast"); if (el && getComputedStyle(el).display !== "none") { const y = el.scrollTop; el.innerHTML = castHTML(c || clockNow()); el.scrollTop = y; } }
   function showCard3d(id) {
     card3d = id;
+    if (N.town3d && N.town3d.isReady() && !watching) N.town3d.focus(id, true);   // v3.41 點居民：鏡頭直接跟拍
     const el = $("#t3dCard"); if (!el) return;
     const c = clockNow(), w = currentWhere(c)[id], x = ch(id), s = slot();
     const comp = N.characters.filter(o => o.id !== id && currentWhere(c)[o.id].loc === w.loc && currentWhere(c)[o.id].avail).map(o => o.id);

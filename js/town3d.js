@@ -1676,6 +1676,7 @@
     try { buildNPCs(); } catch (e) { console.warn("NPC", e); }
     bindInput(renderer.domElement);
     built = true;
+    try { xrayAll(); buildHMap(); } catch (e) { console.warn("xray", e); }
     await breathe(onP, 1, "好了！");
   }
 
@@ -2233,6 +2234,72 @@
         const o = new T.Mesh(g, m || coastMat()); o.userData.noVox = true; o.receiveShadow = true; o.castShadow = shadow !== false; o.matrixAutoUpdate = false; o.updateMatrix(); root.add(o); return o;
       }
     };
+  }
+  /* v3.41 看角色不穿模：
+   * ① 透視圈：鏡頭跟要看的人（跟拍的人、或畫面中心）之間，擋在前面的房子、樹、路燈在螢幕上挖一個圓，邊緣用網點淡出。
+   *    所有材質共用同一組 uniform（XR），每格只更新一次；地面（腳下 0.35 以下）不挖，免得路面破洞。
+   * ② 鏡頭前 2.2～3.4 單位內的東西也淡掉（鏡頭鑽進房子、樹裡時不會整片擋住）。HMAP（2 單位一格的最高點）先留著備用 */
+  const XR = { uXC: { value: null }, uXR: { value: 0 }, uXD: { value: 0 }, uXY: { value: 0 }, uXOn: { value: 0 } };
+  function xrayMat(m) {
+    if (!m || m.userData.xray || m.isShaderMaterial || m.isRawShaderMaterial || m.isPointsMaterial || m.isSpriteMaterial || m.isLineBasicMaterial) return;
+    m.userData.xray = true;
+    const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null, ps = prev ? prev.toString() : "";
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      Object.assign(sh.uniforms, XR);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vXRW;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 xw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nxw = instanceMatrix * xw;\n#endif\nvXRW = (modelMatrix * xw).xyz; }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vXRW;\nuniform vec2 uXC; uniform float uXR, uXD, uXY, uXOn;")
+        .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+          if (uXOn > 0.5 && vXRW.y > uXY && distance(vXRW, cameraPosition) < uXD) {
+            float cd = distance(vXRW, cameraPosition);
+            vec2 q0 = mod(floor(gl_FragCoord.xy), 2.0); float b0 = q0.x * 0.5 + q0.y * 0.25 + (q0.x == q0.y ? 0.0 : 0.25);
+            if (cd < 2.2 || (cd < 3.4 && b0 > (cd - 2.2) / 1.2)) discard;   // 貼在鏡頭前面的牆、樹（鏡頭鑽進房子時）
+            float xd = length(gl_FragCoord.xy - uXC) / uXR;
+            if (xd < 0.72) discard;
+            if (xd < 1.0) { vec2 q = mod(floor(gl_FragCoord.xy), 2.0); float b = q.x * 0.5 + q.y * 0.25 + (q.x == q.y ? 0.0 : 0.25); if (b > (xd - 0.72) / 0.28) discard; }
+          }`);
+    };
+    m.customProgramCacheKey = () => (pk ? pk() : "") + ps.length + "|" + ps.slice(0, 120) + "|xr";
+    m.needsUpdate = true;
+  }
+  function xrayAll() { if (!XR.uXC.value) XR.uXC.value = new T.Vector2(); scene.traverse(o => { if (!o.isMesh || o.userData.noXray) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(xrayMat); }); }
+  const HMAP = { C: 2, x0: 0, z0: 0, nx: 0, nz: 0, h: null };
+  function buildHMap() {
+    const bb = new T.Box3(), all = new T.Box3();
+    const list = [];
+    root.traverse(o => { if (!o.isMesh || !o.geometry) return; bb.setFromObject(o); if (bb.isEmpty()) return;
+      const area = (bb.max.x - bb.min.x) * (bb.max.z - bb.min.z), top = bb.max.y;
+      if (top < 1.2 || area > 1600) return; list.push([bb.min.x, bb.max.x, bb.min.z, bb.max.z, top]); all.union(bb); });
+    if (all.isEmpty()) return;
+    const C = HMAP.C; HMAP.x0 = Math.floor(all.min.x); HMAP.z0 = Math.floor(all.min.z); HMAP.nx = Math.ceil((all.max.x - HMAP.x0) / C) + 1; HMAP.nz = Math.ceil((all.max.z - HMAP.z0) / C) + 1;
+    const h = new Float32Array(HMAP.nx * HMAP.nz);
+    for (const [a, b, c, d, top] of list) for (let j = Math.max(0, Math.floor((c - HMAP.z0) / C)); j <= Math.min(HMAP.nz - 1, Math.floor((d - HMAP.z0) / C)); j++) for (let i = Math.max(0, Math.floor((a - HMAP.x0) / C)); i <= Math.min(HMAP.nx - 1, Math.floor((b - HMAP.x0) / C)); i++) { const k = j * HMAP.nx + i; if (top > h[k]) h[k] = top; }
+    HMAP.h = h;
+  }
+  function hmAt(x, z) {
+    if (!HMAP.h) return 0;
+    const i0 = Math.floor((x - HMAP.x0) / HMAP.C), j0 = Math.floor((z - HMAP.z0) / HMAP.C); let m = 0;
+    for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) if (i >= 0 && j >= 0 && i < HMAP.nx && j < HMAP.nz) m = Math.max(m, HMAP.h[j * HMAP.nx + i]);
+    return m;
+  }
+  let _xv = null, _xr = null;
+  function xrayFrame() {
+    if (!_xv) { _xv = new T.Vector3(); _xr = new T.Vector3(); }
+    if (!XR.uXC.value || XR.off) { XR.uXOn.value = 0; return; }
+    let on = !FP.on && built && cam.dist < 46, fx = cam.target.x, fy = 0.9, fz = cam.target.z;
+    const w = (cam.follow && walkers[cam.follow]) || (TC && walkers[TC.id]);
+    if (w && w.g.visible) { w.g.getWorldPosition(_xv); fx = _xv.x; fy = _xv.y + 0.95; fz = _xv.z; on = !FP.on; }
+    XR.uXOn.value = on ? 1 : 0;
+    if (!on) return;
+    const pr = renderer.getPixelRatio(), W = renderer.domElement.clientWidth * pr, H = renderer.domElement.clientHeight * pr;
+    _xv.set(fx, fy, fz).project(camera);
+    XR.uXC.value.set((_xv.x * 0.5 + 0.5) * W, (_xv.y * 0.5 + 0.5) * H);
+    _xr.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(3.2).add(new T.Vector3(fx, fy, fz)).project(camera);   // 圓的半徑 = 世界裡 3.2 單位
+    XR.uXR.value = Math.max(60 * pr, Math.min(H * 0.42, Math.hypot((_xr.x - _xv.x) * 0.5 * W, (_xr.y - _xv.y) * 0.5 * H)));
+    XR.uXD.value = Math.max(0.5, camera.position.distanceTo(_xv.set(fx, fy, fz)) - 1.4);
+    XR.uXY.value = fy - 0.95 + 0.35;
+    if (XR.all) { XR.uXR.value = 1e5; XR.uXD.value = 1e5; }
   }
   /* v3.36 統一細節：所有「一面一個顏色」的東西（馬路、海岸、高架橋、人行道、公園……）
    * 在畫面上加一層跟建築一樣 10 公分（0.0625 單位）一格的明暗：每格自己跳一點、四格一塊再跳一點。
@@ -3595,6 +3662,7 @@
       const e = cam.fly.t < 0.5 ? 2 * cam.fly.t * cam.fly.t : 1 - Math.pow(-2 * cam.fly.t + 2, 2) / 2;
       cam.target.lerpVectors(cam.fly.from, cam.fly.to, e);
       cam.dist = cam.fly.d0 + (cam.fly.d1 - cam.fly.d0) * e;
+      if (cam.fly.p1 != null) cam.polar = cam.fly.p0 + (cam.fly.p1 - cam.fly.p0) * e;
       if (cam.fly.t >= 1) cam.fly = null;
     } else if (cam.follow && walkers[cam.follow]) {
       const p = walkers[cam.follow].g.position;
@@ -3756,10 +3824,10 @@
         U.dCon.value = -0.05 * mk + 0.05 * ek;              // 早上柔、下午分明
         U.dHi.value.set(0.06 * mk + 0.05 * ek, 0.04 * mk + 0.012 * ek, 0.01 * mk - 0.035 * ek);
         U.dSh.value.set(0.075 * mk + 0.025 * ek, 0.045 * mk - 0.012 * ek, 0.02 * mk + 0.055 * ek); }   // 傍晚開始調色   // 白天不開光暈；晚上只讓發光的東西微微暈開
-      camera.layers.set(0); townPost.render(scene, camera, phOut);
+      xrayFrame(); camera.layers.set(0); townPost.render(scene, camera, phOut);
       const bg = scene.background; scene.background = null;   // 背景是顏色時 three 會強制清畫面
       renderer.autoClear = false; camera.layers.set(1); renderer.render(scene, camera); renderer.autoClear = true; camera.layers.set(0); scene.background = bg;
-    } else { if (phOut) renderer.setRenderTarget(phOut); camera.layers.enable(1); renderer.render(scene, camera); }
+    } else { if (phOut) renderer.setRenderTarget(phOut); camera.layers.enable(1); xrayFrame(); renderer.render(scene, camera); }
     if (phOut) photoPass(phOut);
     if (phHid) for (const o of phHid) o.visible = true;
     if (PH.shot) { const cb = PH.shot; PH.shot = null; try { cb(renderer.domElement); } catch (e) { console.warn("photo", e); } }
@@ -5043,7 +5111,8 @@
   }
   function focus(id, close) {
     const w = walkers[id]; if (!w) return;
-    flyTo(w.pos.x, w.pos.z, close ? 22 : cam.dist);
+    flyTo(w.pos.x, w.pos.z, close ? 11 : cam.dist);
+    if (close && cam.fly) { cam.fly.p0 = cam.polar; cam.fly.p1 = 1.02; }   // 跟拍：拉近、壓低一點，像站在街上看
     setTimeout(() => { cam.follow = id; }, 820);
   }
   function flyRegion(rid) {
@@ -5634,7 +5703,7 @@
     capture(cb) { PH.shot = cb; }
   };
 
-  N.town3d_debug = () => ({ scene, wPath, wPath2, NPC, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
+  N.town3d_debug = () => ({ scene, renderer, wPath, wPath2, NPC, XR, HMAP, routeTo, cars, roadNet: () => roadNet, groundAt, COAST, walkGrid, alleyOf, ENTR, camera, FP, GRID, cam, TC, WG, walkers, lots, RM, occAt, cellOf, roomPath, buildRoom, GM, buildGroundMap, entryOf });
   N.town3d = { qualityNote: () => { const t = qNote; qNote = ""; return t; }, rotate: a => { cam.fly = null; const a0 = cam.az, t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / 350); cam.az = a0 + a * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); }; step(); }, setAnomaly, supported, mount, unmount, update, say, emote: townEmote, focus, flyRegion, flyLoc, setLabels, setXray, setDirector, home, pause,
     isFollowing: () => cam.follow, unfollow: () => { cam.follow = null; }, isReady: () => built, ctl: tCtl, photo,
     _info: () => { let tri = 0; scene.traverse(o => { if (o.isMesh && o.geometry) { const g = o.geometry, n = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); tri += n * (o.isInstancedMesh ? o.count : 1); } }); return { geo: renderer.info.memory.geometries, tri: Math.round(tri) }; },
