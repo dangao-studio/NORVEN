@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.43.1";
+  const VERSION = "3.44.0";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -337,6 +337,7 @@
 
   /* ═════════ 導覽 ═════════ */
   let view = store.ui.view || "town";
+  let ofMore = false, lineTimer = 0;   // v3.44 觀察全螢幕：「更多」抽屜開著沒、下一句的計時
   if (view === "observe" && !slot().observing) view = "town";
   function nav(v) {
     if (watching) exitWatch();
@@ -351,6 +352,7 @@
   const stageOn = () => view === "town" && use3d() && !(ctl && ctl.mode === "town");
   function render() {
     const c = clockNow();
+    if (view !== "observe") { document.body.classList.remove("obs-full-on"); clearTimeout(lineTimer); }
     document.body.classList.toggle("stage", stageOn());
     renderTop(c);
     document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.nav === view));
@@ -863,6 +865,8 @@
     const busy = !!(enc && !enc.done && !pend);
     const planLoc = enc && ev ? enc.loc : w.loc;
     if (enc && !ev) { s.encounter = null; save(); } // 資料已更動，安全地丟掉
+    if (useRoom(planLoc)) return renderObserveFull(el, c, s, x, w, enc, ev, pend, busy, planLoc, where);
+    document.body.classList.remove("obs-full-on");
 
     let body = "";
     if (pend) {
@@ -931,6 +935,90 @@
     }
     if (enc && ev && !pend) scrollToCurrent(false);
   }
+  /* v3.44 觀察畫面（有 3D 房間時）：房間佔滿畫面，介面浮在上面。
+   * 事件的台詞直接冒在說話的人頭上、旁白是下方一行字幕；自動往下播，點畫面跳下一句。對話記進日誌，不另外列出來。 */
+  function renderObserveFull(el, c, s, x, w, enc, ev, pend, busy, planLoc, where) {
+    document.body.classList.add("obs-full-on");
+    const others = N.characters.filter(o => o.id !== x.id && where[o.id].loc === w.loc);
+    const talking = enc && ev && !pend && !enc.done;
+    let bottom = "";
+    if (pend) {
+      const ot = enc.cast.filter(id => id !== x.id);
+      bottom = `<div class="of-card enc-invite">
+          <div class="enc-who">${enc.cast.map(id => person(id, 30)).join("")}</div>
+          <div class="enc-text">${esc(x.id)}${ot.length ? `和${esc(ot.join("、"))}` : ""}在${esc(locName(enc.loc))}${ot.length ? "聊起來了" : "好像有什麼事"}。<b>〈${esc(ev.title)}〉</b></div>
+          <div class="enc-btns"><button type="button" class="btn primary" id="encYes">👂 聽聽看</button><button type="button" class="btn soft" id="encNo">${ot.length ? "讓他們聊吧" : "先不看"}</button></div>
+        </div>`;
+    } else if (enc && ev && enc.done) {
+      bottom = `<div class="of-card done-card"><b>這段相遇已記入日誌。</b>${enc.partyResult ? `<div class="rel-result">${esc(enc.partyResult)}</div>` : ""}${enc.bond && enc.bond.length ? `<div class="rel-result">💗 一起度過了一段時間：${enc.bond.map(esc).join("、")}</div>` : ""}
+          <button type="button" class="btn primary block" id="contBtn">繼續觀察</button></div>`;
+    } else if (talking) {
+      bottom = `<div class="of-sub" id="ofSub" hidden></div><button type="button" class="of-skip" id="nextBtn">點畫面跳下一句 ⏭</button>`;
+    } else {
+      bottom = `${N.mood ? N.mood.buttonHTML(x.id, c, where) : ""}<div class="of-stat" id="obsStatus">${statusHTML(s, x, w, others)}</div>`;
+    }
+    const ic = (id, icon, label, off, extra) => `<button type="button" class="of-ic" ${id ? `id="${id}"` : ""} ${off ? "disabled" : ""} ${extra || ""}><span aria-hidden="true">${icon}</span><small>${label}</small></button>`;
+    const canCtl = !busy && w.avail;
+    el.innerHTML = `<div class="obs-full">
+        <div class="of-stage">${planHTML(planLoc)}</div>
+        <div class="of-top">
+          <button type="button" class="of-x" id="stopBtn" aria-label="停止觀察">✕</button>
+          <button type="button" class="of-who" data-ofmore aria-expanded="${ofMore}">${person(x.id, 34)}<span class="of-who-t"><b>${esc(x.id)}${N.mood ? N.mood.moodChip(x.id, c, where) : ""}</b><small id="obsWhere">${talking ? `<b>${esc(locName(enc.loc))}</b>・〈${esc(ev.title)}〉` : whereHTML(w)}</small></span></button>
+        </div>
+        <div class="of-bottom">${bottom}
+          <div class="of-bar">
+            ${ic("assignBtn", "🧭", "指派", busy)}${ic("interactBtn", "💬", "互動", busy)}${ic("phoneBtn", "📱", "手機")}${ic("relBtn", "💗", "關係")}${ic("ctlBtn", "🎮", "操控", !canCtl)}${ic("", "☰", "更多", false, `data-ofmore aria-expanded="${ofMore}"`)}
+          </div>
+        </div>
+        <div class="of-more" ${ofMore ? "" : "hidden"}>
+          <div class="of-more-in">
+            <div class="of-more-head">${person(x.id, 48)}<div><div class="obs-name">${esc(x.full)}</div><div class="obs-role">${esc(x.role)}</div></div></div>
+            ${N.life ? N.life.carryHTML(x.id) : ""}
+            ${N.selfDo && !busy ? N.selfDo.buttonHTML(x.id, c, where) : ""}
+            ${!canCtl ? `<p class="obs-why">${busy ? "正在和人說話，說完才能操控。" : `${esc(x.id)}現在${esc(w.act || "在休息")}，等有空的時候才能操控。`}</p>` : ""}
+            <div class="profile"><p><b>個性</b>　${esc(x.traits)}</p><p><b>關係</b>　${esc(x.relations)}</p></div>
+            ${talking ? "" : timelineHTML(x.id, c, w)}
+            <button type="button" class="btn soft block" data-ofmore>收起</button>
+          </div>
+        </div>
+      </div>`;
+    const bar = $("#actionBar"); if (bar) { bar.hidden = true; bar.innerHTML = ""; }
+    el.classList.remove("has-action");
+    clearTimeout(lineTimer);
+    if (!talking && N.room3d && N.room3d.unsay) N.room3d.unsay();
+    updatePlans();
+    if (talking) setTimeout(ofLine, 80);
+  }
+  const ofTalking = () => { const e = slot().encounter; return view === "observe" && !!document.querySelector(".obs-full") && !!e && !e.pending && !e.done; };
+  // 點房間（沒拖曳）：跳下一句
+  { let p0 = null;
+    document.addEventListener("pointerdown", e => { p0 = e.target.closest && e.target.closest(".obs-full .of-stage") ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; }, true);
+    document.addEventListener("pointerup", e => {
+      if (!p0) return; const q = p0; p0 = null;
+      if (Math.hypot(e.clientX - q.x, e.clientY - q.y) > 8 || Date.now() - q.t > 600 || !ofTalking()) return;
+      if (e.target.closest("button")) return;
+      setTimeout(() => { if (ofTalking()) nextLine(); }, 0);
+    }, true);
+  }
+  // 現在這一句：說話的人頭上冒泡泡（旁白放字幕），過一陣子自動下一句
+  function ofLine() {
+    clearTimeout(lineTimer);
+    const s = slot(), enc = s.encounter, ev = enc && encEvent(enc);
+    if (view !== "observe" || !document.querySelector(".obs-full") || !enc || enc.pending || enc.done || !ev) return;
+    const ln = ev.lines[enc.step]; if (!ln) return;
+    const sub = $("#ofSub"), love = /戀|喜歡|心動/.test(ev.title || "");
+    if (N.room3d.unsay) N.room3d.unsay();
+    if (ln[0] === "＊") { if (sub) { sub.textContent = ln[1]; sub.hidden = false; } }
+    else { if (sub) sub.hidden = true; if (N.room3d.say) N.room3d.say(ln[0], ln[1], love ? "love" : "", 600); }
+    const last = enc.step >= ev.lines.length - 1, btn = $("#nextBtn");
+    if (btn) btn.textContent = last ? "看完了 ✓" : "點畫面跳下一句 ⏭";
+    const wait = () => {
+      if (slot().encounter !== enc || enc.done) return;
+      if (!$("#sheet").hidden || document.visibilityState !== "visible" || ofMore) { lineTimer = setTimeout(wait, 800); return; }   // 開著抽屜、切走了：等一下再播
+      nextLine();
+    };
+    lineTimer = setTimeout(wait, Math.max(2600, Math.min(8000, 1500 + ln[1].length * 120)) + (last ? 1200 : 0));
+  }
   function lineHTML(l, cur) {
     if (l[0] === "＊") return `<div class="line narr ${cur ? "cur" : "old"}">${esc(l[1])}</div>`;
     return `<div class="line say ${cur ? "cur" : "old"}">${person(l[0], 34)}<div><div class="who">${esc(l[0])}</div><div class="bubble">${esc(l[1])}</div></div></div>`;
@@ -966,7 +1054,7 @@
     const others = N.characters.filter(o => o.id !== x.id && where[o.id].loc === w.loc);
     const st = $("#obsStatus"); if (st) st.innerHTML = statusHTML(s, x, w, others);
     const wh = $("#obsWhere"); if (wh) wh.innerHTML = whereHTML(w);
-    const pc = document.querySelector(".plan-card .plan, .plan-card .room3d");
+    const pc = document.querySelector(".plan-card .plan, .plan-card .room3d, .of-stage .room3d");
     if (pc && (pc.dataset.plan || pc.dataset.room) !== w.loc) renderObserve($("#view"), c);
   }
   function scrollToCurrent(smooth) {
@@ -982,6 +1070,7 @@
     const ev = encEvent(enc); if (!ev) return;
     if (enc.step < ev.lines.length - 1) {
       enc.step++; save(true); sfx("pop"); lineEmote(enc);
+      if (document.querySelector(".obs-full")) return ofLine();
       const t = $("#transcript");
       if (t) {
         t.querySelectorAll(".line.cur").forEach(n => { n.classList.remove("cur"); n.classList.add("old"); });
@@ -991,6 +1080,7 @@
       const btn = $("#nextBtn"); if (btn) btn.textContent = last ? "看完了" : "下一句";
       scrollToCurrent(true);
     } else {
+      clearTimeout(lineTimer); if (N.room3d && N.room3d.unsay) N.room3d.unsay();
       finishEncounter(ev);
     }
   }
@@ -1224,7 +1314,7 @@
     if (roomHost !== el || !el.querySelector(".room-canvas")) {
       roomHost = el;
       const isCtl = !!(ctl && el.closest("#ctl"));
-      N.room3d.mount(el, el.dataset.room, { onChar: id => { closeSheet(); startObserve(id); } }).then(() => {
+      N.room3d.mount(el, el.dataset.room, { onChar: id => { if (ofTalking()) return; closeSheet(); startObserve(id); } }).then(() => {
         const l = el.querySelector(".room-load"); if (l) l.remove();
         if (isCtl && ctl) { N.room3d.control(ctl.id, CTL_HOOKS); if (N.room3d.setBusy) N.room3d.setBusy(() => !!ctl && ["ctl-ring", "ctl-panel", "ctl-talk"].some(k => { const e = $("#ctl ." + k); return e && !e.hidden; })); if (ctl.fp && N.room3d.fp) N.room3d.fp(true); ctlFPUI(); }
         push();
@@ -2867,6 +2957,7 @@
     if (d.observe) { closeSheet(); if (roomFull) { const id = d.observe; leaveRoomFull(); return setTimeout(() => startObserve(id), 700); } return startObserve(d.observe); }
     if (d.close !== undefined) return closeSheet();
     if (t.id === "obsPill") return nav("observe");
+    if (d.ofmore !== undefined) { ofMore = !ofMore; const m = $(".obs-full .of-more"); if (m) m.hidden = !ofMore; document.querySelectorAll("[data-ofmore][aria-expanded]").forEach(b => b.setAttribute("aria-expanded", ofMore)); return; }
     if (t.id === "encYes") { const s = slot(); if (s.encounter) { s.encounter.pending = false; s.encounter.startedAt = Date.now(); save(true); render(); } return; }
     if (t.id === "encNo") return skipEncounter(false);
     if (t.id === "nextBtn") return nextLine();
@@ -3166,6 +3257,7 @@
     if (N.splash) N.splash.progress(0.06, "讀取居民的行程……");
     applyTheme(clockNow());
     render();
+    N.app_debug = () => ({ slot, render, save, currentWhere, clockNow });   // 測試用
     updateMusicBtn();
     setInterval(tick, 1000);
     // 沒有要蓋 3D 小鎮的話，載入頁直接收起來；要蓋的話等小鎮蓋好

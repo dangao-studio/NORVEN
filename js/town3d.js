@@ -4223,7 +4223,8 @@
     const tall = Math.max(0, ((RM.theme && RM.theme.ceil) || 3.2) - 3.2);   // 挑高的房間：畫面多留一點，後牆頂才不會被切掉
     const size = (RM.W + RM.D) * 0.74 + tall * 1.1;
     let vh = size, vw = size * asp;
-    if (vw < size * 1.3) { vw = size * 1.3; vh = vw / asp; }
+    const minW = asp < 0.8 ? 1.0 : 1.3;   // 直立的手機：左右兩個角可以切掉一點，房間才不會小小一個
+    if (vw < size * minW) { vw = size * minW; vh = vw / asp; }
     const c = RM.camera; c.left = -vw / 2; c.right = vw / 2; c.top = vh / 2; c.bottom = -vh / 2; c.updateProjectionMatrix();
     RM.renderer.setSize(w, h, false); RM.renderer.domElement.style.width = w + "px"; RM.renderer.domElement.style.height = h + "px";
     if (RFP.cam) { RFP.cam.aspect = asp; RFP.cam.updateProjectionMatrix(); }
@@ -4506,11 +4507,13 @@
       for (const o of [p.st, p.zz, p.name]) { if (!o.userData.s0) o.userData.s0 = o.scale.clone(); const k = RFP.on ? (o === p.name ? 0.55 : 0.45) : 1; o.scale.set(o.userData.s0.x * k, o.userData.s0.y * k, 1); }
       if (p.zz.visible) p.zz.position.y += Math.sin(tt * 1.5 + p.phase) * 0.0015;
     }
+    if (RM.host.clientWidth !== RM.hw || RM.host.clientHeight !== RM.hh) { RM.hw = RM.host.clientWidth; RM.hh = RM.host.clientHeight; fitRoomCam(); }   // 房間框變大小（全螢幕、轉橫）
     placeRoomCam(dt);
     wallFade(dt);
     if (RM.edit) editFrame(tt);
     const camR = RFP.on && RFP.cam ? RFP.cam : RM.camera;
     if (RFP.on && RFP.busy && document.pointerLockElement === RM.renderer.domElement && RFP.busy()) document.exitPointerLock();
+    roomBubFrame(dt, camR);
     if (HQ() || LOOK) { if (!RM.post) RM.post = makePost(RM.renderer, HQ() ? 0.25 : 0); applyLook(RM.post, HQ() ? 0.25 : 0, 0, false); RM.post.render(RM.scene, camR); } else RM.renderer.render(RM.scene, camR);   // 一般畫質的房間：選了濾鏡才走後製
   }
 
@@ -4618,7 +4621,7 @@
       if (RM.host !== el) { RM.autoFloor = true; RM.stOn = false; }
       RM.host = el;
       el.insertBefore(RM.renderer.domElement, el.firstChild);
-      if (RM.loc !== locId) { RM.loc = locId; RM.az = 0; RM.azC = 0; RM.el = RM.elC = 0.62; RM.floor = 0; RM.autoFloor = true; RM.stOn = false; RM.stK = 0; setRoomZoom(1); buildRoom(locId); } else fitRoomCam();
+      if (RM.loc !== locId) { roomUnsay(); RM.loc = locId; RM.az = 0; RM.azC = 0; RM.el = RM.elC = 0.62; RM.floor = 0; RM.autoFloor = true; RM.stOn = false; RM.stK = 0; setRoomZoom(1); buildRoom(locId); } else fitRoomCam();
       floorUI();
       if (!RM.running) { RM.running = true; RM.last = 0; RM.raf = requestAnimationFrame(roomFrame); }
     });
@@ -4963,9 +4966,37 @@
   }
   function roomHas(locId) { return !!(N.interiors && N.interiors[locId]); }
   // 說話特寫：現在是誰在說話（鏡頭稍微偏向他）、這段的標題（顯示在下方黑邊）
+  /* v3.44 房間裡頭頂上的對話泡泡（HTML，跟著頭的位置走）：事件的台詞、閒聊都用這個 */
+  RM.bubs = [];
+  function roomSay(id, text, kind, life) {
+    if (!RM.host || !text) return;
+    roomUnsay(id);
+    const el = document.createElement("div"); el.className = "rbub" + (kind ? " " + kind : ""); el.textContent = text;
+    const cc = (N.characters || []).find(x => x.id === id); if (cc && cc.color) el.style.setProperty("--who", cc.color);
+    RM.host.appendChild(el);
+    RM.bubs.push({ id, el, age: 0, life: life || Math.min(8, 3 + text.length * 0.11) });
+  }
+  function roomUnsay(id) { RM.bubs = RM.bubs.filter(b => { if (id && b.id !== id) return true; b.el.remove(); return false; }); }
+  const _hv = { v: null };
+  function roomBubFrame(dt, camR) {
+    if (!RM.bubs.length) return;
+    const W = RM.host.clientWidth, H = RM.host.clientHeight, v = _hv.v || (_hv.v = new T.Vector3());
+    RM.bubs = RM.bubs.filter(b => {
+      b.age += dt;
+      if (b.age > b.life) { b.el.remove(); return false; }
+      if (b.el.parentNode !== RM.host) RM.host.appendChild(b.el);   // 房間框重畫過：搬到新的框
+      const p = RM.ppl[b.id];
+      if (!p || !p.pos || p.g.visible === false || (RFP.on && RM.ctl && RM.ctl.id === b.id)) { b.el.style.opacity = 0; return true; }
+      p.name.getWorldPosition(v); v.y += 0.12; v.project(camR);
+      const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, a = Math.min(1, b.age * 6, (b.life - b.age) * 2.5);
+      b.el.style.opacity = v.z > 1 ? 0 : a;
+      b.el.style.transform = `translate(${Math.round(Math.max(90, Math.min(W - 90, x)))}px, ${Math.round(Math.max(b.el.offsetHeight + 10, y))}px) translate(-50%, -100%)`;
+      return true;
+    });
+  }
   function roomCue(speaker, title) { RM.speaker = speaker || null; if (title !== undefined) RM.stageTitle = title || ""; if (RM.stOn) stageBars(true); }
   function roomView() { return { az: RM.azC, el: RM.elC, zoom: RM.camera && RM.camera.zoom, stage: !!RM.stOn, walls: (RM.walls || []).map(w => [w.side, +w.op.toFixed(2)]) }; }
-  N.room3d = { supported, has: roomHas, mount: roomMount, update: roomUpdate, stop: roomStop, edit: editOpen, exportEdits, importEdits, cue: roomCue, view: roomView,
+  N.room3d = { supported, has: roomHas, mount: roomMount, update: roomUpdate, stop: roomStop, edit: editOpen, exportEdits, importEdits, cue: roomCue, say: roomSay, unsay: roomUnsay, view: roomView,
     rotate: (da, el) => { RM.az = (RM.azC != null ? RM.azC : RM.az) + (da || 0); if (el != null) RM.el = el; },
     _dbg: () => ({ RFP, RM }),
     fp: on => roomFPSet(on === undefined ? !(RFP.on || RFP.want) : on), isFP: () => RFP.on, aim: () => roomFPAim(), interact: () => roomFPInteract(), setBusy: fn => { RFP.busy = fn; },
