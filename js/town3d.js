@@ -2324,16 +2324,20 @@
   function xrayFrame() {
     if (!_xv) { _xv = new T.Vector3(); _xr = new T.Vector3(); }
     if (!XR.uXC.value || XR.off) { XR.uXOn.value = 0; return; }
-    let on = !FP.on && built && cam.dist < 46, fx = cam.target.x, fy = 0.9, fz = cam.target.z;
+    let on = !FP.on && built && CS.dist < 46, fx = CS.tx, fy = 0.9, fz = CS.tz;
     const w = (cam.follow && walkers[cam.follow]) || (TC && walkers[TC.id]);
     if (w && w.g.visible) { w.g.getWorldPosition(_xv); fx = _xv.x; fy = _xv.y + 0.95; fz = _xv.z; on = !FP.on; }
-    XR.uXOn.value = on ? 1 : 0;
-    if (!on) return;
+    // v3.46 透視圈慢慢張開、收起（不會一下子整片房子不見）；圓心高度也平滑（走路上下晃不會跟著抖）
+    const now = performance.now(), dt = Math.min(0.05, (now - (XR.t || now)) / 1000); XR.t = now;
+    XR.k = (XR.k || 0) + ((on ? 1 : 0) - (XR.k || 0)) * Math.min(1, dt * (on ? 5 : 7));
+    CS.fy += (fy - CS.fy) * Math.min(1, dt * 6); fy = CS.fy;
+    XR.uXOn.value = XR.k > 0.02 ? 1 : 0;
+    if (XR.k <= 0.02) return;
     const pr = renderer.getPixelRatio(), W = renderer.domElement.clientWidth * pr, H = renderer.domElement.clientHeight * pr;
     _xv.set(fx, fy, fz).project(camera);
     XR.uXC.value.set((_xv.x * 0.5 + 0.5) * W, (_xv.y * 0.5 + 0.5) * H);
     _xr.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(3.2).add(new T.Vector3(fx, fy, fz)).project(camera);   // 圓的半徑 = 世界裡 3.2 單位
-    XR.uXR.value = Math.max(60 * pr, Math.min(H * 0.42, Math.hypot((_xr.x - _xv.x) * 0.5 * W, (_xr.y - _xv.y) * 0.5 * H)));
+    XR.uXR.value = Math.max(60 * pr, Math.min(H * 0.42, Math.hypot((_xr.x - _xv.x) * 0.5 * W, (_xr.y - _xv.y) * 0.5 * H))) * XR.k * XR.k * (3 - 2 * XR.k);
     XR.uXD.value = Math.max(0.5, camera.position.distanceTo(_xv.set(fx, fy, fz)) - 1.4);
     XR.uXY.value = fy - 0.95 + 0.35;
     if (XR.all) { XR.uXR.value = 1e5; XR.uXD.value = 1e5; }
@@ -3548,6 +3552,24 @@
       mv(a, ka, -1); mv(b, kb, 1);
     }
   }
+  /* v3.46 鏡頭絲滑化：程式和操作都只改「想去的位置」（cam），畫面上的鏡頭（CS）用彈簧慢慢跟過去。
+   * 彈簧是臨界阻尼：起步和停下都是緩的，不會一頓一頓，也不會衝過頭。
+   * CS.st＝跟上的時間（秒）：平常 0.12、跟拍 0.28、拖曳時 0.05；點人、飛過去時先拉長到 0.55 再慢慢回來。 */
+  const CS = { on: false, tx: 0, tz: 0, dist: 40, polar: 0.92, az: 0.62, v: { tx: 0, tz: 0, dist: 0, polar: 0, az: 0 }, st: 0.12, drag: 0, fy: 0.9 };
+  function sdamp(k, goal, st, dt) {   // Unity 的 SmoothDamp
+    const om = 2 / Math.max(0.01, st), x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const ch = CS[k] - goal, tmp = (CS.v[k] + om * ch) * dt;
+    CS.v[k] = (CS.v[k] - om * tmp) * ex; CS[k] = goal + (ch + tmp) * ex;
+  }
+  function camSnap() { CS.tx = cam.target.x; CS.tz = cam.target.z; CS.dist = cam.dist; CS.polar = cam.polar; CS.az = cam.az; for (const k in CS.v) CS.v[k] = 0; CS.on = true; }
+  function camSmooth(dt) {
+    if (!CS.on || FP.on) { camSnap(); return; }
+    const base = performance.now() - CS.drag < 120 ? 0.05 : cam.follow ? 0.28 : 0.12;
+    CS.st += (base - CS.st) * Math.min(1, dt * (CS.st > base ? 1.4 : 8));
+    const st = CS.st;
+    sdamp("tx", cam.target.x, st, dt); sdamp("tz", cam.target.z, st, dt);
+    sdamp("dist", cam.dist, st * 1.1, dt); sdamp("polar", cam.polar, st, dt); sdamp("az", cam.az, st, dt);
+  }
   function placeCamera() {
     if (FP.on && TC && walkers[TC.id]) {
       // 第一人稱：眼睛在角色頭的高度（約 1.5 公尺），看的方向由滑鼠決定
@@ -3558,10 +3580,11 @@
       cam.target.set(w.g.position.x, 0, w.g.position.z);   // 燈光、影子跟著角色
       return;
     }
-    const t = cam.target, d = cam.dist, p = cam.polar, a = cam.az;
-    camera.position.set(t.x + Math.sin(p) * Math.sin(a) * d, Math.max(1.2, Math.cos(p) * d), t.z + Math.sin(p) * Math.cos(a) * d);
+    if (!CS.on) camSnap();
+    const tx = CS.tx, tz = CS.tz, d = CS.dist, p = CS.polar, a = CS.az;
+    camera.position.set(tx + Math.sin(p) * Math.sin(a) * d, Math.max(1.2, Math.cos(p) * d), tz + Math.sin(p) * Math.cos(a) * d);
     // 壓到很低（街道視角）時，視線往上抬：看得到天上的浮島和聖劍
-    if (p > 1.25) camera.lookAt(t.x, (p - 1.25) * d * 1.6, t.z); else camera.lookAt(t);
+    camera.lookAt(tx, p > 1.25 ? (p - 1.25) * d * 1.6 : 0, tz);
   }
   function clampTarget() {
     // 鏡頭不能離開城：目標點限制在圓形城區裡，也不能拉太遠
@@ -3585,7 +3608,7 @@
       const sa = Math.sin(cam.az), ca = Math.cos(cam.az);
       cam.target.x -= (dx * ca + dy * sa / Math.cos(cam.polar * 0.6)) * k;
       cam.target.z -= (-dx * sa + dy * ca / Math.cos(cam.polar * 0.6)) * k;
-      cam.follow = null; cam.fly = null;
+      cam.follow = null; cam.fly = null; CS.drag = performance.now();
       clampTarget();
     };
     FP.el = el;
@@ -3613,7 +3636,7 @@
       if (!ptrs.has(e.pointerId)) return;
       const p = ptrs.get(e.pointerId), dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
-      interacting = performance.now();
+      interacting = performance.now(); CS.drag = interacting;   // 手指拖著的時候鏡頭要黏手
       if (ptrs.size === 1) {
         moved += Math.abs(dx) + Math.abs(dy);
         // 右鍵或按著 Shift 拖曳：旋轉、調整俯視角度；一般拖曳：平移
@@ -3676,7 +3699,8 @@
     if (hooks.onEmpty) hooks.onEmpty();
   }
   function flyTo(x, z, dist) {
-    cam.fly = { from: cam.target.clone(), to: new T.Vector3(x, 0, z), d0: cam.dist, d1: dist || cam.dist, t: 0 };
+    const to = new T.Vector3(x, 0, z), far = to.distanceTo(cam.target);
+    cam.fly = { from: cam.target.clone(), to, d0: cam.dist, d1: dist || cam.dist, t: 0, dur: Math.min(1.6, 0.7 + far / 90) };   // 飛得遠就慢一點
     cam.follow = null;
   }
 
@@ -3703,10 +3727,10 @@
       if (cam.fly.a1 != null) cam.az = cam.fly.a0 + (cam.fly.a1 - cam.fly.a0) * e;
       if (cam.fly.t >= 1) cam.fly = null;
     } else if (cam.follow && walkers[cam.follow]) {
-      const p = walkers[cam.follow].g.position;
-      cam.target.x += (p.x - cam.target.x) * Math.min(1, dt * 3);
-      cam.target.z += (p.z - cam.target.z) * Math.min(1, dt * 3);
+      const p = walkers[cam.follow].g.position;   // 跟拍：想去的位置就是那個人，平滑交給彈簧（不會落後一大截再追上）
+      cam.target.x = p.x; cam.target.z = p.z;
     }
+    camSmooth(dt);
     tFrame(dt);
     mmFrame(dt);
     cullFrame(now);
@@ -5196,9 +5220,9 @@
   function focus(id, close) {
     const w = walkers[id]; if (!w) return;
     if (!w.g.visible && lots[w.loc] && !lots[w.loc].open) { flyDoor(w.loc); return; }   // 在室內：鏡頭到那棟的門口，不跟著屋頂上看不到的人
-    flyTo(w.pos.x, w.pos.z, close ? 11 : cam.dist);
-    if (close && cam.fly) { cam.fly.p0 = cam.polar; cam.fly.p1 = 1.02; }   // 跟拍：拉近、壓低一點，像站在街上看
-    setTimeout(() => { cam.follow = id; }, 820);
+    // 直接開始跟拍（想去的位置一路跟著那個人走），彈簧先放慢當過場，飛到之後就不會再跳一下
+    cam.fly = null; cam.follow = id; CS.st = Math.max(CS.st, 0.55);
+    if (close) { cam.dist = 11; cam.polar = 1.02; }   // 跟拍：拉近、壓低一點，像站在街上看
   }
   function flyRegion(rid) {
     const ps = N.regions.find(r => r.id === rid);
@@ -5423,9 +5447,7 @@
     }
     w.train = false; w.fade = 1; w.path = []; w.dest = w.pos.clone(); w.destPose = "stand"; w.destY = 0; w.destYaw = null; w.speed = TSPEED; w.loc = TC.loc;
     // 鏡頭：拉近、比較從上往下看，才不會被屋頂擋住
-    cam.fly = { from: cam.target.clone(), to: new T.Vector3(w.pos.x, 0, w.pos.z), d0: cam.dist, d1: 14, t: 0, dur: 0.6 };
-    cam.polar = 0.42;
-    setTimeout(() => { if (TC && TC.id === id) cam.follow = id; }, 650);
+    cam.fly = null; cam.follow = id; cam.dist = 14; cam.polar = 0.42; CS.st = Math.max(CS.st, 0.45);
   }
   function tGo(target, spot) {
     if (!TC) return; const w = walkers[TC.id]; if (!w) return;
