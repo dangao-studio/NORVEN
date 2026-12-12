@@ -62,7 +62,7 @@
 
 
   /* ═════════ 濾鏡（設定裡選）：0 無　1 模型感　2 柔光夢幻　3 底片 ═════════
-   * 存在 localStorage「novum-look」。只在有後製的畫質（高畫質、輕量城市）生效；簡化小鎮沒有。 */
+   * 存在 localStorage「novum-look」。高畫質、輕量城市套在原本的後製；簡化小鎮和一般畫質的房間選了濾鏡才多走一步後製。 */
   let LOOK = 0; try { LOOK = +localStorage.getItem("novum-look") || 0; } catch (e) { }
   function setLook(n) { LOOK = +n || 0; try { localStorage.setItem("novum-look", String(LOOK)); } catch (e) { } }
   // 每格套到後製：baseAmt＝原本的移軸量，baseBloom＝原本的光暈量
@@ -326,7 +326,7 @@
   const OPEN = { tower: 1, park: 1, lake: 1, river: 1, market: 1, stage: 1, station: 1 };
 
   /* ═════════ 場景狀態 ═════════ */
-  let built = false, buildP = null, townPost = null;
+  let built = false, buildP = null, townPost = null, lookPost = null;
   let renderer = null, scene, camera, root, sun, hemi, moonFill;
   let host = null, hooks = {}, running = false, raf = 0, lastT = 0, ro = null;
   const cam = { target: null, dist: 40, az: 0.62, polar: 0.92, fly: null, follow: null };
@@ -3864,6 +3864,13 @@
       xrayFrame(); camera.layers.set(0); townPost.render(scene, camera, phOut);
       const bg = scene.background; scene.background = null;   // 背景是顏色時 three 會強制清畫面
       renderer.autoClear = false; camera.layers.set(1); renderer.render(scene, camera); renderer.autoClear = true; camera.layers.set(0); scene.background = bg;
+    } else if (LOOK) {
+      // 簡化小鎮也要有濾鏡：只走濾鏡那一步（不做光暈、夜晚調色），名牌那層畫在上面不套濾鏡
+      if (!lookPost) lookPost = makePost(renderer, 0);
+      applyLook(lookPost, 0, 0, FP.on || (PH.on && PH.tilt > 0));
+      xrayFrame(); camera.layers.set(0); lookPost.render(scene, camera, phOut);
+      const bg = scene.background; scene.background = null;
+      renderer.autoClear = false; camera.layers.set(1); renderer.render(scene, camera); renderer.autoClear = true; camera.layers.set(0); scene.background = bg;
     } else { if (phOut) renderer.setRenderTarget(phOut); camera.layers.enable(1); xrayFrame(); renderer.render(scene, camera); }
     if (phOut) photoPass(phOut);
     if (phHid) for (const o of phHid) o.visible = true;
@@ -4504,7 +4511,7 @@
     if (RM.edit) editFrame(tt);
     const camR = RFP.on && RFP.cam ? RFP.cam : RM.camera;
     if (RFP.on && RFP.busy && document.pointerLockElement === RM.renderer.domElement && RFP.busy()) document.exitPointerLock();
-    if (HQ()) { if (!RM.post) RM.post = makePost(RM.renderer, 0.25); applyLook(RM.post, 0.25, 0, false); RM.post.render(RM.scene, camR); } else RM.renderer.render(RM.scene, camR);
+    if (HQ() || LOOK) { if (!RM.post) RM.post = makePost(RM.renderer, HQ() ? 0.25 : 0); applyLook(RM.post, HQ() ? 0.25 : 0, 0, false); RM.post.render(RM.scene, camR); } else RM.renderer.render(RM.scene, camR);   // 一般畫質的房間：選了濾鏡才走後製
   }
 
   /* ═════════ 操控居民（房間裡） ═════════

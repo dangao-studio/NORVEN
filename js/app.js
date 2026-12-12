@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.43.0";
+  const VERSION = "3.43.1";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -2731,7 +2731,7 @@
       </section>
       <section>
         <h4>畫面濾鏡</h4>
-        <p class="muted" style="margin:0 0 8px">小鎮和房間一起套用。簡化小鎮沒有濾鏡。</p>
+        <p class="muted" style="margin:0 0 8px">小鎮和房間一起套用。</p>
         <div class="seg seg-grid look-seg">${[[0, "無"], [1, "🏘️ 模型感"], [2, "🌸 柔光夢幻"], [3, "🎞️ 底片"]].map(([v, t]) => `<button type="button" data-look="${v}" class="${(N.town3d && N.town3d.getLook ? N.town3d.getLook() : 0) === v ? "on" : ""}">${t}</button>`).join("")}</div>
       </section>
       <section>
