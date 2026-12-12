@@ -1064,3 +1064,38 @@ body.obs-full-on { overflow: hidden; }
 .rbub.love { background: #FFF0F4; }
 .rbub.think { font-style: italic; border-style: dashed; color: #5A5468; }
 @media (min-width: 900px) { .rbub { max-width: 280px; font-size: 15px; } }
+
+/* ── v3.45 電腦版：字和按鈕放大、寬螢幕用滿 ── */
+@media (min-width: 1000px) {
+  /* 觀察全螢幕 */
+  .of-top { top: 18px; left: 18px; gap: 10px; }
+  .of-x { width: 52px; height: 52px; font-size: 22px; }
+  .of-who { min-height: 56px; padding: 6px 18px 6px 6px; gap: 12px; }
+  .of-who .pi { width: 44px; height: 44px; }
+  .of-who-t small { font-size: var(--fs-m); }
+  .of-bottom { gap: 12px; padding-bottom: 20px; }
+  .of-bottom > * { max-width: 760px; }
+  .of-bar { padding: 8px; gap: 6px; }
+  .of-ic { min-height: 70px; gap: 6px; }
+  .of-ic span { font-size: 28px; }
+  .of-ic small { font-size: var(--fs-m); }
+  .of-sub { font-size: var(--fs-m); padding: 14px 22px; line-height: 1.6; }
+  .of-skip, .of-stat { font-size: var(--fs-m); min-height: 44px; padding: 6px 18px; }
+  .of-card { padding: 18px 22px; }
+  .of-more-in { max-width: 760px; padding: 24px; }
+  .obs-full .room-floors { top: 86px; left: 18px; }
+  .obs-full .room-edit-btn { top: 18px; right: 18px; }
+  .obs-full .room-rot, .obs-full .room3d:has(.room-lb.on) .room-rot { top: 72px; right: 18px; }
+  .obs-full .room-rot button { width: 52px; height: 52px; }
+  .rbub { max-width: 380px; font-size: var(--fs-m); padding: 10px 16px; line-height: 1.5; }
+  /* 居民：兩欄卡片 */
+  .res-list { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+  .res-card { padding: 16px 18px; grid-template-columns: 60px 1fr; }
+  .res-card .pi { width: 60px; height: 60px; }
+  /* 日誌：人名篩選換行，不用左右捲 */
+  .filter-row { flex-wrap: wrap; overflow: visible; }
+}
+@media (min-width: 1500px) {
+  .view { max-width: 1440px; }
+  .res-list { grid-template-columns: repeat(3, 1fr); }
+}
