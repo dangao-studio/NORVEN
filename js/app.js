@@ -4,7 +4,7 @@
   const N = NOVUM, E = N.engine;
   const KEY = "novum-town";
   const SCHEMA = 1;
-  const VERSION = "3.44.0";
+  const VERSION = "3.45.0";
   const $ = (s, el) => (el || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
@@ -352,7 +352,7 @@
   const stageOn = () => view === "town" && use3d() && !(ctl && ctl.mode === "town");
   function render() {
     const c = clockNow();
-    if (view !== "observe") { document.body.classList.remove("obs-full-on"); clearTimeout(lineTimer); }
+    if (view !== "observe") { document.body.classList.remove("obs-full-on"); clearTimeout(lineTimer); if (N.room3d && N.room3d.watch) N.room3d.watch(null); }
     document.body.classList.toggle("stage", stageOn());
     renderTop(c);
     document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.nav === view));
@@ -866,7 +866,7 @@
     const planLoc = enc && ev ? enc.loc : w.loc;
     if (enc && !ev) { s.encounter = null; save(); } // 資料已更動，安全地丟掉
     if (useRoom(planLoc)) return renderObserveFull(el, c, s, x, w, enc, ev, pend, busy, planLoc, where);
-    document.body.classList.remove("obs-full-on");
+    document.body.classList.remove("obs-full-on"); if (N.room3d && N.room3d.watch) N.room3d.watch(null);
 
     let body = "";
     if (pend) {
@@ -987,6 +987,7 @@
     clearTimeout(lineTimer);
     if (!talking && N.room3d && N.room3d.unsay) N.room3d.unsay();
     updatePlans();
+    if (N.room3d.watch) N.room3d.watch(x.id, window.innerWidth >= 1000 ? 1.7 : window.innerWidth >= 700 ? 1.4 : 1.15, x.id + "|" + planLoc);
     if (talking) setTimeout(ofLine, 80);
   }
   const ofTalking = () => { const e = slot().encounter; return view === "observe" && !!document.querySelector(".obs-full") && !!e && !e.pending && !e.done; };

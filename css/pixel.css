@@ -46,6 +46,8 @@
 }
 /* 高解析螢幕（手機、Retina）：10px 太小，改 15px（2 倍螢幕上剛好是 30 個實際像素） */
 @media (min-resolution: 2dppx) { :root, html.dark { --fs-s: 15px; } }
+/* 電腦寬螢幕：小字也用 20px（1 倍、2 倍螢幕都剛好是整數倍，字不會糊） */
+@media (min-width: 1000px) { :root, html.dark { --fs-s: 20px; } }
 
 html, body { background: var(--bg); }
 body { font-size: var(--fs-m); line-height: 1.5; font-synthesis: none; -webkit-font-smoothing: none; -moz-osx-font-smoothing: auto; }

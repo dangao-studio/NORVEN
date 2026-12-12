@@ -4368,7 +4368,8 @@
     const a = Math.PI / 4 + RM.azC, e = RM.elC, d = 30;
     // 操控中：鏡頭跟著那個人（放大之後才看得清楚）
     const tg = RM.camT || (RM.camT = new T.Vector3());
-    const p = RM.ctl && RM.ppl[RM.ctl.id], want = p && p.pos ? p.pos : null;
+    if (RM.watchPend && RM.ppl[RM.watchPend.id] && RM.ppl[RM.watchPend.id].pos) { setRoomZoom(RM.watchPend.zoom); RM.watchPend = null; }
+    const p = (RM.ctl && RM.ppl[RM.ctl.id]) || (RM.watchId && RM.ppl[RM.watchId]), want = p && p.pos && p.g.visible !== false ? p.pos : null;   // 操控、觀察全螢幕：鏡頭跟著那個人
     if (st) tg.lerp(new T.Vector3(st.c.x, 0, st.c.z), Math.min(1, dt * 3));
     else if (want) { const k = Math.max(0, (RM.camera.zoom - 1) / RM.camera.zoom); tg.lerp(new T.Vector3(want.x * k, 0, want.z * k), 0.08); }
     else { const k = Math.max(0, (RM.camera.zoom - 1) / RM.camera.zoom); tg.lerp(new T.Vector3(tg.x * k, 0, tg.z * k), 0.06); }
@@ -4514,7 +4515,9 @@
     const camR = RFP.on && RFP.cam ? RFP.cam : RM.camera;
     if (RFP.on && RFP.busy && document.pointerLockElement === RM.renderer.domElement && RFP.busy()) document.exitPointerLock();
     roomBubFrame(dt, camR);
+    const xr0 = XR.uXOn.value; XR.uXOn.value = 0;   // 房間和小鎮共用材質：小鎮的透視圈不要挖到房間裡的人
     if (HQ() || LOOK) { if (!RM.post) RM.post = makePost(RM.renderer, HQ() ? 0.25 : 0); applyLook(RM.post, HQ() ? 0.25 : 0, 0, false); RM.post.render(RM.scene, camR); } else RM.renderer.render(RM.scene, camR);   // 一般畫質的房間：選了濾鏡才走後製
+    XR.uXOn.value = xr0;
   }
 
   /* ═════════ 操控居民（房間裡） ═════════
@@ -4994,9 +4997,15 @@
       return true;
     });
   }
+  // v3.45 觀察全螢幕：鏡頭跟著觀察的人；換人或換地點時先推近到 zoom（之後玩家自己縮放就照玩家的）
+  function roomWatch(id, zoom, key) {
+    RM.watchId = id || null;
+    if (!id) { RM.watchKey = null; RM.watchPend = null; return; }
+    if (key !== RM.watchKey) { RM.watchKey = key; RM.watchPend = zoom ? { id, zoom } : null; }
+  }
   function roomCue(speaker, title) { RM.speaker = speaker || null; if (title !== undefined) RM.stageTitle = title || ""; if (RM.stOn) stageBars(true); }
   function roomView() { return { az: RM.azC, el: RM.elC, zoom: RM.camera && RM.camera.zoom, stage: !!RM.stOn, walls: (RM.walls || []).map(w => [w.side, +w.op.toFixed(2)]) }; }
-  N.room3d = { supported, has: roomHas, mount: roomMount, update: roomUpdate, stop: roomStop, edit: editOpen, exportEdits, importEdits, cue: roomCue, say: roomSay, unsay: roomUnsay, view: roomView,
+  N.room3d = { supported, has: roomHas, mount: roomMount, update: roomUpdate, stop: roomStop, edit: editOpen, exportEdits, importEdits, cue: roomCue, watch: roomWatch, say: roomSay, unsay: roomUnsay, view: roomView,
     rotate: (da, el) => { RM.az = (RM.azC != null ? RM.azC : RM.az) + (da || 0); if (el != null) RM.el = el; },
     _dbg: () => ({ RFP, RM }),
     fp: on => roomFPSet(on === undefined ? !(RFP.on || RFP.want) : on), isFP: () => RFP.on, aim: () => roomFPAim(), interact: () => roomFPInteract(), setBusy: fn => { RFP.busy = fn; },
